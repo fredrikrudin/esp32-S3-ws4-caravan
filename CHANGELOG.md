@@ -31,6 +31,7 @@ and an ESPHome board file for V4 (see BOARD_NOTES.md, "From the V4.0 schematic")
   (200 ms reset, 300 ms wait), up to twice.
 - The dimmest backlight steps stop at 247 (255 is fully off), as in the ESPHome V4 board file.
 - Removed the SW6106 keep-alive: the V4.0 board has an ETA6098 charger and no SW6106.
+- **README**: what's new in 1.1, a Power and battery section (battery mode, how the board knows it lost power, the power button, shutting down, the red LED), power notes from the V4.0 schematic and four new troubleshooting rows. Repeated paragraphs gathered into one Web page section.
 
 ## 1.0.2 — 2026-11-05
 
