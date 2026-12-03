@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.0 -->
+<!-- esp32-S3-ws4-caravan v1.1.0 -->
 # Changelog
 
 The version is set by `FW_VERSION` in `app.h` and shown in Settings → Device → About,
@@ -6,10 +6,96 @@ on the web page and in the first log line at every start. Every file carries it 
 first line; `python3 tools/set_version.py <version>` changes it everywhere. Every change
 gets an entry, newest first.
 
-## 1.0 — 2026-10-08 — first release
+Versions are numbered **1.MINOR.PATCH**: fixes raise the last number (1.0.1, 1.0.2 ...),
+new features raise the middle one and reset the last (1.1.0, 1.2.0 ...).
+
+## 1.1.0 — 2026-12-03
+
+From Waveshare's V4.0 schematic (now in their repository), an ESPHome issue about the touch chip
+and an ESPHome board file for V4 (see BOARD_NOTES.md, "From the V4.0 schematic").
+
+- **The power button works**: a double press switches the board off (on battery the power is
+  cut; on USB power the board sleeps until the button is pressed again), a single press wakes
+  the screen. The button is read on GPIO16.
+- **The charger tells the board when it charges**: the ETA6098's status line (CH32 EXIO0) is
+  read and shown in Settings → Device → Power ("Charger: charging / not charging"). While it
+  says "charging" the board is never taken to be on battery, and a change to "charging" ends
+  battery mode. The battery line in the performance log shows it too, with the power button.
+- **An empty battery now switches the board off** (SYS_EN released) instead of deep sleep,
+  which still drew current; the power button starts it again.
+- **"Probe card" can no longer switch off a battery-powered board**: it used to try every
+  expander bit, SYS_EN (the battery power switch) among them, and both directions. SYS_EN
+  now always stays on, and chip select is tried on EXIO4 first, where the schematic has it.
+- **Touch chip check at start**: the GT911's configuration is read after reset; if it came up
+  empty (which leaves the screen without touch), it is reset again with Waveshare's timing
+  (200 ms reset, 300 ms wait), up to twice.
+- The dimmest backlight steps stop at 247 (255 is fully off), as in the ESPHome V4 board file.
+- Removed the SW6106 keep-alive: the V4.0 board has an ETA6098 charger and no SW6106.
+
+## 1.0.2 — 2026-11-05
+
+- Watchdog: the "battery monitor" step is split into its parts (the I2C read from the CH32
+  chip, the USB check, writing the log line), so a restart message names the exact step.
+  It restarted the board once with "stuck in 'battery monitor' for 30 s".
+- An SD-card mount attempt (once a minute while the card is missing) no longer counts as a
+  hang, and a log line that takes more than 2 s to reach the card is noted in /log.
+
+## 1.0.1 — 2026-11-03
+
+- **Unplugging USB-C goes straight onto the LiPo.** Battery mode used to start only after
+  the cell voltage had fallen below 4.05 V twice (and never in the first two minutes), so
+  with a full cell it could take a long time. It now starts at once when a computer's USB
+  connection disappears, within about 20 s when a charger is pulled (the voltage drops
+  clearly), and otherwise by the old rule. The cell is read every 10 s instead of 20 s.
+  Power is back when a USB host appears or the voltage climbs clearly above the lowest it
+  reached on the battery; a full cell reading 4.15 V no longer counts as "charging".
+- **"Keep running on the battery" is on by default** (a board without a LiPo is not
+  affected), so it survives a full reset.
+- On the battery, Bluetooth scans every 6 minutes (the longest interval) instead of 5.
+- The log says why the board went onto the battery and back.
+
+## 1.0.0 — 2026-10-08 — first release
 
 Everything below "Development builds" is in this release. New since the last build:
 
+- **Start page: a weather symbol** top left, opposite the WiFi signal: sun or moon, clouds,
+  rain, showers, snow, fog or thunder in its own colour, with the outside temperature. Night
+  symbols follow today's sunrise and sunset (now fetched with the weather). The symbols are
+  Font Awesome Free (`font_weather.c`, made by `tools/gen_font_weather.py`, about 4 kB).
+- **Start page bottom bar: only the RuuviTags**, three columns with the temperature over the
+  name. The outside temperature moved up beside the weather symbol and the relay count is gone;
+  with no tags added the bar is hidden.
+- **Settings cards fold.** Each card starts folded, showing only its heading with an arrow
+  on the right; a tap on the heading opens it (and scrolls it into view), another tap folds
+  it again. A Settings page is now a short list of headings instead of several screens.
+  (`sections_start_open` in `ui_common.cpp`; the screenshot tool shows them open.)
+- **Scan finds networks again when the saved one is out of range.** While the board kept
+  trying to join a network that wasn't there (reason 201, "network not found", over and
+  over), the radio was never free and Scan found nothing; only a full reset helped. A scan
+  now stops those attempts first, and then the remembered networks are tried again.
+- **WiFi remembers up to 5 networks** (home and the caravan, say). Each network that
+  connects is remembered with its password, most recent first. At start, and a minute after
+  a failed attempt or a lost connection, the board scans and joins the strongest remembered
+  network in range. Picking a remembered network in Settings fills in its password, and
+  **Leave** removes it. The list is kept in flash ("wifis") and in the settings backup; a
+  board with only one saved network starts its list with that one.
+- **A mistyped Victron key now shows as "Wrong key"** instead of nonsense values. The
+  advertisement only carries the key's first byte, so a key right at the start but wrong
+  further on decrypted to random numbers (an AC charger showing 7324 W at 60 V and 120 A,
+  state Unknown). Three nonsense records in a row now mark the device "Wrong key", and the
+  log says to check its encryption key.
+- **WiFi finds routers on channel 12 and 13.** The board was in WiFi's "world safe"
+  mode, which searches channels 1-11 properly, so a network on 12 or 13 (allowed in
+  Sweden and the rest of Europe) never showed up. The country is now set to Sweden
+  (`WIFI_COUNTRY` in `app.h`), giving channels 1-13.
+  A WiFi scan now logs each network with its channel and signal, and how many are hidden.
+- **Power tab: a History button** top right, opening the same history screen as tapping a
+  tile (solar and consumption per hour or per day).
+- Tested with NimBLE-Arduino 2.5.2 (fixes for connections and remote reads); the README
+  now names it.
+- README: GFX Library for Arduino 1.6 or later is now strongly recommended, with the memory
+  measured on the board (104 kB free after WiFi instead of 45 kB), and what to do if the
+  picture shifts with the smaller bounce buffers.
 - **Settings scroll without opening the keyboard.** The keyboard opened as soon as a finger
   landed on a text field, also when the finger went on to scroll the page. It now opens
   only on a tap.

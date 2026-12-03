@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 #pragma once
 /* The web page: one fixed HTML file that fetches /json every 30 seconds and draws
  * itself in the browser. The board only builds a few kB of JSON per update, and

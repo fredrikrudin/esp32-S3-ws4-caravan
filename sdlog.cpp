@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Logging to the Serial Monitor, to a ring buffer in PSRAM (readable at /log in
    the browser) and, if switched on, to the TF card.
    The card uses SDMMC in 1-bit mode: GPIO2 clock, GPIO1 command, GPIO4 data,
@@ -80,7 +80,7 @@ static bool try_mount_spi_raw(uint32_t freq) {
 
 /* SPI mode, with the expander bit that holds chip select pulled LOW */
 static bool try_mount_spi(uint8_t cs_bits, uint32_t freq) {
-  uint8_t out = WS_CH32_IO::OUT_DISPLAY_ON & ~cs_bits;  // chip select low, display bits kept
+  uint8_t out = (WS_CH32_IO::OUT_DISPLAY_ON & ~cs_bits) | WS_CH32_IO::PIN_SYS_EN;  // chip select low; display and power kept
   WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, out);
   release_pins();
   SPI.end();
@@ -120,11 +120,12 @@ bool sd_log_probe() {
   logf("SD probe: CH32 direction=0x%02X (%s), output=0x%02X (%s)",
        dir, have_dir ? "read" : "read failed", out, have_out ? "read" : "read failed");
 
-  /* direction=0x00 means every expander pin is an input, so writing the output
-     register alone changes nothing - the direction has to be set as well. Which
-     value means "output" is not documented, so both are tried. */
-  const uint8_t bits[] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
-  const uint8_t dirs[] = { 0xFF, 0x00 };
+  /* The V4.0 schematic puts chip select on EXIO4 (0x10), so that is tried first.
+     A direction bit of 1 is an output (Waveshare's driver). SYS_EN (0x20) is never
+     touched and always stays an output: on battery, letting it go switches the
+     board off - this probe used to try every bit and both directions. */
+  const uint8_t bits[] = { 0x10, 0x02, 0x04, 0x08, 0x40, 0x80, 0x01 };
+  const uint8_t dirs[] = { 0xFF };  // written as 0x7E: the charger status and RTC alarm stay inputs
   bool found = false;
 
   esp_log_level_set("sdmmc_common", ESP_LOG_NONE);
@@ -140,12 +141,12 @@ bool sd_log_probe() {
 
   for (uint8_t dir : dirs) {
     if (found) break;
-    WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_DIRECTION, dir);
+    WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_DIRECTION, dir & 0x7E);  // charger status and RTC alarm stay inputs
     delay(20);
     for (uint8_t b : bits) {
       wd_beat();  // the probe takes a while: tell the watchdog we're fine
       /* SPI mode wants chip select low */
-      WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, WS_CH32_IO::OUT_DISPLAY_ON & ~b);
+      WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, (WS_CH32_IO::OUT_DISPLAY_ON & ~b) | WS_CH32_IO::PIN_SYS_EN);
       delay(30);
       if (try_mount_spi_raw(400000)) {
         logf("SD probe: >>> SPI works: direction 0x%02X, bit 0x%02X low <<<", dir, b);
@@ -153,7 +154,7 @@ bool sd_log_probe() {
         break;
       }
       /* SD mode wants it high */
-      WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, WS_CH32_IO::OUT_DISPLAY_ON | b);
+      WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, WS_CH32_IO::OUT_DISPLAY_ON | b | WS_CH32_IO::PIN_SYS_EN);
       delay(30);
       if (try_mount(SDMMC_FREQ_PROBING)) {
         logf("SD probe: >>> SD mode works: direction 0x%02X, bit 0x%02X high <<<", dir, b);
@@ -170,8 +171,8 @@ bool sd_log_probe() {
   esp_log_level_set("vfs_fat_sdmmc", ESP_LOG_ERROR);
 
   if (!found) {  // put the expander back as it was
-    if (have_dir) WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_DIRECTION, dir);
-    WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, have_out && out ? out : WS_CH32_IO::OUT_DISPLAY_ON);
+    if (have_dir) WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_DIRECTION, dir | WS_CH32_IO::PIN_SYS_EN);
+    WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, (have_out && out ? out : WS_CH32_IO::OUT_DISPLAY_ON) | WS_CH32_IO::PIN_SYS_EN);
   }
   if (found) {
     uint64_t mb = (sd_spi ? SD.cardSize() : SD_MMC.cardSize()) / (1024 * 1024);
@@ -318,14 +319,23 @@ static void log_line(bool to_serial, const char *fmt, va_list ap) {
     if (!sd_mounted && (int32_t)(millis() - next_try) >= 0) {
       next_try = millis() + 60000;  // try again in a minute
       xSemaphoreGive(log_mtx);      // mounting is slow: don't hold the log lock
+      wd_beat();                    // a mount can take several seconds: not a hang
       sd_log_mount();
+      wd_beat();
       xSemaphoreTake(log_mtx, portMAX_DELAY);
     }
     if (sd_mounted) {
+      uint32_t t0 = millis();
       log_file.print(buf);
       if (millis() - last_flush > SD_FLUSH_MS) {
         log_file.flush();
         last_flush = millis();
+      }
+      uint32_t took = millis() - t0;
+      if (took > 2000) {  // a card that answers this slowly is worth knowing about (said without the card)
+        static char note[64];
+        snprintf(note, sizeof(note), "SD: writing one log line took %lu ms\n", (unsigned long)took);
+        ring_write(note, strlen(note));
       }
     }
   } else if (sd_mounted) {

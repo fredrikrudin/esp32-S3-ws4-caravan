@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# esp32-S3-ws4-caravan v1.0
+# esp32-S3-ws4-caravan v1.1.0
 """Sets the version of esp32-S3-ws4-caravan everywhere.
 
   python3 tools/set_version.py 1.1
@@ -21,7 +21,7 @@ COMMENT = {".cpp": "// {}", ".h": "// {}", ".ino": "// {}", ".c": "// {}",
            ".py": "# {}", ".po": "# {}", ".pot": "# {}", ".md": "<!-- {} -->", ".sh": "# {}"}
 
 def files():
-    for d in ("", "lang", "tools", "tools/screenshots"):
+    for d in ("", "lang", "tools", "tools/screenshots", "tools/webpreview"):
         for f in sorted(os.listdir(os.path.join(ROOT, d))):
             if os.path.splitext(f)[1] in COMMENT:
                 yield os.path.join(ROOT, d, f)

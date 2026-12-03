@@ -1,0 +1,5 @@
+.build/
+out_en/
+out_sv/
+__pycache__/
+*.raw

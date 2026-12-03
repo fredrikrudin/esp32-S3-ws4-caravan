@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Board hardware: IO expander, touch, RGB display, LVGL driver setup, backlight */
 #include "app.h"
 #include <type_traits>
@@ -131,10 +131,83 @@ static void boot_i2c_scan() {
   serln(n ? "I2C scan completed" : "No I2C devices found");
 }
 
+/* ---------- the CH32V003 helper chip (I2C 0x24) ----------
+   From Waveshare's V4.0 schematic: EXIO0 charger status (ETA6098 STAT), EXIO1 touch
+   reset, EXIO2 touch INT, EXIO3 LCD reset, EXIO4 SD chip select, EXIO5 SYS_EN (holds
+   the battery power switch on), EXIO6 buzzer, EXIO7 RTC alarm. Direction bit 1 =
+   output. SYS_EN must stay high: on battery, clearing it switches the board off. */
+#define CH32_STAT (1 << 0)
+#define CH32_TP_INT (1 << 2)
+#define CH32_SD_CS (1 << 4)
+#define CH32_DIR (0xFF & ~CH32_STAT & ~WS_CH32_IO::PIN_RTC_INT)  // STAT and the RTC alarm are inputs
+
+static uint8_t ch32_out = WS_CH32_IO::OUT_DISPLAY_ON;  // what the output register holds
+
+static bool ch32_write_out(uint8_t v) {
+  bool ok = WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_OUTPUT, v);
+  if (ok) ch32_out = v;
+  return ok;
+}
+
+/* Charger status from the ETA6098's STAT pin (open drain, low while charging).
+   1 = charging, 0 = not charging (no USB power, or the cell is full), -1 = no reading */
+int board_charger_stat() {
+  uint8_t in = 0;
+  if (!WS_CH32_IO::readRegister(Wire, WS_CH32_IO::REG_INPUT, &in, WS_CH32_IO::I2C_ADDRESS, 2)) return -1;
+  return (in & CH32_STAT) ? 0 : 1;
+}
+
+/* Switch the board off as the power button's double press does: release SYS_EN.
+   On battery that cuts the power at once. With USB power the board stays powered,
+   so the caller goes to deep sleep afterwards. */
+void board_release_power() {
+  ch32_write_out(ch32_out & ~WS_CH32_IO::PIN_SYS_EN);
+}
+
+/* Is the GT911's configuration loaded? It can come up with an empty one (version 0,
+   resolution 0x0) when its INT line was let go too soon after reset, and then never
+   reports a touch (ESPHome issue 23642). Config version at 0x8047, X/Y at 0x8048. */
+static bool gt911_config_ok(uint8_t addr, uint8_t *ver, uint16_t *w, uint16_t *h) {
+  Wire.beginTransmission(addr);
+  Wire.write(0x80);
+  Wire.write(0x47);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom((int)addr, 5) != 5) return false;
+  uint8_t b[5];
+  for (auto &x : b) x = Wire.read();
+  *ver = b[0];
+  *w = b[1] | (b[2] << 8);
+  *h = b[3] | (b[4] << 8);
+  return *ver != 0 && *w != 0 && *h != 0;
+}
+
+/* The touch chip's reset as Waveshare's board package does it: reset low for 200 ms
+   with INT held low (which picks address 0x5D), then 300 ms before anything talks to it. */
+static void gt911_reset() {
+  ch32_write_out((ch32_out & ~WS_CH32_IO::PIN_LCD_TOUCH_RST & ~CH32_TP_INT) | WS_CH32_IO::PIN_SYS_EN);
+  delay(200);
+  ch32_write_out(ch32_out | WS_CH32_IO::PIN_LCD_TOUCH_RST);
+  delay(300);
+}
+
 static bool init_gt911(int sda_pin, int scl_pin) {
   Wire.begin(sda_pin, scl_pin);
   delay(100);
   boot_i2c_scan();
+  for (int attempt = 1; attempt <= 3; attempt++) {
+    if (gt911_i2c_addr) {
+      uint8_t ver = 0;
+      uint16_t w = 0, h = 0;
+      bool cfg = gt911_config_ok(gt911_i2c_addr, &ver, &w, &h);
+      serf("GT911 at 0x%02X: config version %u, %ux%u%s\n", gt911_i2c_addr, ver, w, h, cfg ? "" : " (empty)");
+      if (cfg) break;
+    }
+    if (attempt == 3) break;
+    USBSerial.printf("GT911: %s - resetting it again (%d of 2)\n", gt911_i2c_addr ? "empty configuration" : "not found", attempt);
+    gt911_reset();
+    gt911_i2c_addr = 0;
+    boot_i2c_scan();
+  }
   if (gt911_i2c_addr == 0) {
     USBSerial.println("GT911 not found in I2C scan");
     return false;
@@ -153,6 +226,9 @@ void board_init() {
                          WS_CH32_IO::DEFAULT_I2C_FREQ, &USBSerial)) {
     USBSerial.println("CH32V003 IO expander init failed");
   }
+  /* charger status and RTC alarm as inputs; everything else stays an output */
+  WS_CH32_IO::writeRegister(Wire, WS_CH32_IO::REG_DIRECTION, CH32_DIR);
+  ch32_out = WS_CH32_IO::OUT_DISPLAY_ON;  // what begin() left in the output register
 
   gt911_available = init_gt911(WS_CH32_IO::DEFAULT_I2C_SDA, WS_CH32_IO::DEFAULT_I2C_SCL);
   if (gt911_available) {
@@ -215,6 +291,9 @@ void board_init() {
 /* Backlight PWM comes from the CH32V003 chip. Inverted on this board: 0 = full, 255 = off */
 void set_backlight(uint8_t pct) {
   uint8_t pwm = 255 - (uint16_t)pct * 255 / 100;
+  /* 255 is fully off (Waveshare issue 14). The dimmest steps just below it are
+     kept to 247, as the ESPHome V4 board file does, so a low level stays steady. */
+  if (pct > 0 && pwm > 247) pwm = 247;
   static int last = -1;
   if (pwm == last) return;  // skip repeated I2C writes
   if (WS_CH32_IO::setPwm(Wire, pwm)) last = pwm;
@@ -233,7 +312,11 @@ bool board_battery(float *volts, int *percent, bool *charging) {
   if (v < 2.5f) return false;  // nothing connected (or far too flat to be a cell)
 
   if (volts) *volts = v;
-  if (charging) *charging = (v >= 4.15f);
+  /* the charger says so itself (STAT low); the voltage is the fallback */
+  if (charging) {
+    int st = board_charger_stat();
+    *charging = st == 1 || (st < 0 && v >= 4.15f);
+  }
   if (percent) {
     /* rough LiPo curve: 3.30 V empty, 3.70 nominal, 4.15 full */
     static const float curve[][2] = { { 3.30f, 0 }, { 3.50f, 10 }, { 3.65f, 30 }, { 3.75f, 50 }, { 3.87f, 70 }, { 4.00f, 85 }, { 4.15f, 100 } };

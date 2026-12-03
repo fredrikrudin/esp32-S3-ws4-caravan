@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Screenshot harness: the real UI code with example data, rendered by LVGL on a PC */
 #include "app.h"
 #include <sys/time.h>
@@ -85,8 +85,11 @@ bool shelly_present() { return true; }
 void shelly_remove(int) {}
 void shelly_retry(int) {}
 void shelly_set(int, bool) {}
-bool sw6106_present() { return false; }
+int board_charger_stat() { return 0; }
+void board_release_power() {}
 void web_password_changed() {}
+void web_name_changed() {}
+void web_host_name(char *o, size_t n) { strlcpy(o, MDNS_NAME, n); }
 /* ---------------- display ---------------- */
 static lv_color_t fb[480 * 480];
 static void flush(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *c) {
@@ -121,6 +124,8 @@ static void example_data(bool alarm) {
   time_t now = time(nullptr);
   /* WiFi, place, weather */
   strcpy(g.ssid, "Caravan");
+  wifi_remember("Home", "x");
+  wifi_remember("Caravan", "x");  // two remembered networks, Caravan in use
   strcpy(g.wifi_status, "Connected to Caravan\nIP 192.168.4.37");
   g.wifi_up = true; g.wifi_rssi = -58;
   strcpy(g.city, "Stockholm, Sweden"); strcpy(g.place, "Stockholm, Sweden");
@@ -216,6 +221,7 @@ int main(int argc, char **argv) {
   schedule_begin();
   bool alarm = argc > 3 && !strcmp(argv[3], "alarm");
   example_data(alarm);
+  sections_start_open = argc > 3 && !strcmp(argv[3], "folded") ? false : true;  // open, to show what is inside
   build_ui();
   lv_obj_t *tv = lv_obj_get_parent(lv_obj_get_parent(tab_home));
   char p[256];
@@ -246,6 +252,16 @@ int main(int argc, char **argv) {
     snprintf(p, sizeof(p), "%s/%s.raw", outdir, pages[i]);
     save(p);
   }
+  /* Sensors page scrolled to the end: the scan interval */
+  if (inner) {
+    lv_tabview_set_act(inner, 1, LV_ANIM_OFF);
+    lv_obj_t *page = lv_obj_get_child(lv_tabview_get_content(inner), 1);
+    lv_obj_update_layout(page);
+    lv_obj_scroll_to_y(page, LV_COORD_MAX, LV_ANIM_OFF);
+    run_timers();
+    snprintf(p, sizeof(p), "%s/settings-scan.raw", outdir);
+    save(p);
+  }
   /* Device page scrolled to the end: Debug, About, System */
   if (inner) {
     lv_tabview_set_act(inner, 3, LV_ANIM_OFF);
@@ -265,3 +281,6 @@ int main(int argc, char **argv) {
   save(p);
   return 0;
 }
+/* ble.cpp stand-ins */
+uint32_t sensor_stale_ms(uint32_t base_ms) { return base_ms; }
+void ble_scan_now() {}

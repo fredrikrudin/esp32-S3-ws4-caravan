@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Power saving and a periodic performance log.
  *
  * Power saving while the screen saver shows: the backlight is dimmed (ui_saver.cpp),
@@ -112,11 +112,12 @@ void perf_service() {
 /* ---------- running on the onboard LiPo ----------
  * There is no "external power lost" signal, so it is inferred from the cell:
  * not charging, and the voltage falling steadily. On battery the board becomes a
- * local display: WiFi off, Bluetooth scanning once every 5 minutes so the Victron
+ * local display: WiFi off, Bluetooth scanning once every 6 minutes so the Victron
  * and RuuviTag readings stay current, and the screen dimmed until touched. Below the shutdown threshold it closes the
  * log, unmounts the card and sleeps, so the cell is never run flat.
  */
 static bool on_battery = false;
+static float batt_min = 0;  // lowest smoothed voltage since going onto the battery
 static lv_obj_t *batt_banner = nullptr, *batt_banner_lbl = nullptr;
 
 bool power_on_battery() {
@@ -145,10 +146,10 @@ static void enter_battery_mode(int pct) {
   /* a local display from here on */
   WiFi.disconnect(true, false);
   WiFi.mode(WIFI_OFF);
-  /* Bluetooth stays on, but listens only one scan every 5 minutes (BATT_SCAN_S in
+  /* Bluetooth stays on, but listens only one scan every 6 minutes (BATT_SCAN_S in
      ble.cpp), so the Victron and RuuviTag readings keep coming at little cost */
   ble_pause_scan(false);  // in case WiFi was joining and had paused it
-  ble_scan_now();         // the first one now, then every 5 minutes
+  ble_scan_now();         // the first one now, then every 6 minutes
   logf("Power: Bluetooth now scans every %d minutes", BATT_SCAN_S / 60);
 
   /* dim straight away, as the screen saver: a tap brings the screen back at full
@@ -172,32 +173,75 @@ static void leave_battery_mode() {
   ESP.restart();  // the cleanest way back: both radios start from scratch
 }
 
-static void soft_shutdown(int pct) {
-  log_fault("Power: battery at %d%% - shutting down", pct);
+/* Switch the board off. Releasing SYS_EN cuts the battery power, which is truly
+   off (the power button starts it again). With USB power the board is still
+   powered after that, so it sleeps instead, until the power button is pressed. */
+static void switch_off(const char *banner) {
   make_banner();
-  lv_label_set_text(batt_banner_lbl, "Battery empty - shutting down");
+  lv_label_set_text(batt_banner_lbl, banner);
   lv_obj_clear_flag(batt_banner, LV_OBJ_FLAG_HIDDEN);
   lv_refr_now(NULL);
   delay(1500);
   sd_log_unmount();  // flush and close the log first
   set_backlight(0);
   delay(200);
-  esp_deep_sleep_start();  // only the reset button starts it again
+  board_release_power();
+  delay(500);  // on battery the power is gone by now
+  esp_sleep_enable_ext0_wakeup((gpio_num_t)POWER_KEY_GPIO, 0);  // still here: USB power
+  esp_deep_sleep_start();
 }
 
-/* Called from loop(); samples the cell every 20 s.
- * The reading jitters by about +-50 mV, so it is smoothed before anything is
- * decided, and a USB host attached means external power whatever the voltage
- * says. Without a USB host (a plain charger, or a wired 5 V supply) the
- * smoothed voltage has to drop a long way below the charger's float level
- * before battery mode starts. */
+static void soft_shutdown(int pct) {
+  log_fault("Power: battery at %d%% - shutting down", pct);
+  switch_off(TR("Battery empty - switching off"));
+}
+
+/* The power button (BAT_PWR, Key1). It switches the battery power on in hardware;
+   the firmware can read it on GPIO16 (SYS_OUT, low while pressed). As in
+   Waveshare's own firmware, a double press switches the board off. A single press
+   wakes the screen. */
+void power_key_service() {
+  static bool init = false, was_down = false;
+  static uint32_t down_at = 0, last_release = 0;
+  static int presses = 0;
+  if (!init) {
+    pinMode(POWER_KEY_GPIO, INPUT);  // R22 on the board pulls it up
+    init = true;
+    was_down = digitalRead(POWER_KEY_GPIO) == LOW;  // held from switching on: not a press
+    return;
+  }
+  bool down = digitalRead(POWER_KEY_GPIO) == LOW;
+  uint32_t now = millis();
+  if (down && !was_down) down_at = now;
+  if (!down && was_down && now - down_at > 30) {  // a press (longer than contact bounce)
+    presses = (now - last_release < 600) ? presses + 1 : 1;
+    last_release = now;
+    if (presses == 1) {
+      logf("Power: power button pressed");
+      saver_wake();
+    } else if (presses >= 2) {
+      logf("Power: power button pressed twice - switching off");
+      switch_off(TR("Switching off"));
+    }
+  }
+  was_down = down;
+}
+
+/* Called from loop(); samples the cell every 10 s.
+ * There is no "external power" signal on this board, so it is worked out:
+ *  - unplugged from a computer: the USB host disappears - at once;
+ *  - unplugged from a charger: the cell voltage falls clearly (the charger held it
+ *    up, and now the board's own load pulls it down) - within about 20 s;
+ *  - otherwise, the old rule: no USB host and the smoothed voltage well below the
+ *    charge rail, twice in a row.
+ * Back to external power: a USB host appears, or the voltage climbs clearly above
+ * the lowest it reached on the battery (a charger pushes it up; on the battery it
+ * only falls). The reading jitters by about +-50 mV, so it is smoothed first. */
 void power_battery_service() {
   if (!feat_battmode) return;
   static uint32_t next = 0;
   if (next && (int32_t)(millis() - next) < 0) return;
-  next = millis() + 20000;
-
-  if (millis() < 120000) return;  // never act on the first two minutes of readings
+  next = millis() + 10000;
 
   float v;
   int pct;
@@ -211,30 +255,58 @@ void power_battery_service() {
     return;
   }
 
-  /* smooth: a running average over about a minute */
   static float avg = 0;
-  avg = avg ? avg * 0.7f + v * 0.3f : v;
-
+  avg = avg ? avg * 0.6f + v * 0.4f : v;
   bool usb = (bool)USBSerial;  // a USB host is attached: external power, certainly
+  static bool had_host = false;
+
+  /* the highest smoothed voltage over the last minute (6 samples) */
+  static float recent[6] = {};
+  static int ri = 0;
+  recent[ri] = avg;
+  ri = (ri + 1) % 6;
+  float peak = 0;
+  for (float r : recent) peak = r > peak ? r : peak;
+
+  if (millis() < 30000) {  // let the readings settle after a start
+    had_host |= usb;
+    return;
+  }
+
+  /* the charger's STAT pin: low while it charges, which needs USB power. Trusted to
+     end battery mode only if it read "not charging" when battery mode began, so a
+     pin that never changes can't restart the board over and over. */
+  static int stat_at_entry = -1, stat_on = 0;
+  int stat = board_charger_stat();
 
   if (!on_battery) {
-    /* Two independent signs are wanted before the radios go off:
-       no USB host, and the smoothed voltage clearly below the charge rail. */
-    if (!usb && avg < 4.05f && !charging) {
-      static int low = 0;
-      if (++low >= 2) {  // about 40 s of agreement
-        low = 0;
-        enter_battery_mode((int)(avg > 4.0f ? 100 : pct));
-      }
+    const char *why = nullptr;
+    static int low = 0;
+    if (had_host && !usb) why = "USB host gone";
+    else if (stat == 1) why = nullptr;  // the charger is working: USB power is there
+    else if (!usb && peak - avg > 0.12f) why = "voltage fell";
+    else if (!usb && avg < 4.05f && !charging && ++low >= 2) why = "voltage low";
+    if (usb || charging || avg >= 4.05f) low = 0;
+    had_host = usb;
+    if (why) {
+      low = 0;
+      logf("Power: on the battery (%s, %.2f V, charger %s)", why, avg, stat == 1 ? "charging" : stat == 0 ? "idle" : "unknown");
+      batt_min = avg;
+      stat_at_entry = stat;
+      stat_on = 0;
+      enter_battery_mode((int)(avg > 4.0f ? 100 : pct));
     }
   } else {
-    if (usb || charging || avg > 4.10f) {  // power is back
+    if (avg < batt_min) batt_min = avg;
+    stat_on = (stat_at_entry == 0 && stat == 1) ? stat_on + 1 : 0;
+    if (usb || stat_on >= 2 || avg - batt_min > 0.12f) {  // power is back
+      logf("Power: external power again (%s, %.2f V)", usb ? "USB host" : stat_on >= 2 ? "charger charging" : "voltage rose", avg);
       leave_battery_mode();
       return;
     }
     static int low_count = 0;
     low_count = (pct <= batt_shutdown_pct) ? low_count + 1 : 0;
-    if (low_count >= 2) {  // two readings below the threshold
+    if (low_count >= 3) {  // three readings below the threshold
       soft_shutdown(pct);
       return;
     }
@@ -258,10 +330,15 @@ void battery_monitor() {
   next = millis() + 5000;
   if (!DEBUG_LOG && !feat_perflog) return;
 
+  /* finer watchdog stages: if this part ever hangs again, the restart message
+     names the step (the I2C read from the CH32 chip, or writing the log line) */
+  wd_stage("battery monitor: I2C read");
   float v = 0;
   uint16_t raw = 0;
   bool read_ok = WS_CH32_IO::readBatteryVoltage(Wire, &v, &raw, 4);
+  wd_stage("battery monitor: USB check");
   bool usb = (bool)USBSerial;  // true while a USB host is attached
+  wd_stage("battery monitor: log line");
 
   static float prev = 0;
   const char *trend = "steady";
@@ -279,7 +356,9 @@ void battery_monitor() {
     logf("BATT: no cell connected (raw=%u, %.3f V)  USB=%s", raw, v, usb ? "yes" : "no");
     return;
   }
-  logf("BATT: %.3f V (raw=%u) %s%s  USB=%s  mode=%s", v, raw, trend,
+  int stat = board_charger_stat();
+  logf("BATT: %.3f V (raw=%u) %s%s  USB=%s  charger=%s  key=%s  mode=%s", v, raw, trend,
        v >= 4.15f ? ", full or charging" : "", usb ? "yes" : "no",
+       stat == 1 ? "charging" : stat == 0 ? "idle" : "?", digitalRead(POWER_KEY_GPIO) == LOW ? "down" : "up",
        on_battery ? "battery" : "external");
 }

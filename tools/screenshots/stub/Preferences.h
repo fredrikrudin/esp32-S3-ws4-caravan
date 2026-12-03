@@ -6,6 +6,7 @@ class Preferences { public:
   size_t putString(const char *, const char *); size_t putString(const char *, String);
   bool getBool(const char *, bool = false); size_t putBool(const char *, bool);
   uint8_t getUChar(const char *, uint8_t = 0); size_t putUChar(const char *, uint8_t);
+  uint16_t getUShort(const char *, uint16_t d = 0) { return d; } size_t putUShort(const char *, uint16_t) { return 2; }
   float getFloat(const char *, float = 0); size_t putFloat(const char *, float);
   int32_t getInt(const char *, int32_t = 0); size_t putInt(const char *, int32_t);
   uint32_t getUInt(const char *, uint32_t = 0); size_t putUInt(const char *, uint32_t);

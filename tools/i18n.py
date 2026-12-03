@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# esp32-S3-ws4-caravan v1.0
+# esp32-S3-ws4-caravan v1.1.0
 """Translations for esp32-S3-ws4-caravan, as gettext .po files (edit them with Poedit).
 
   python3 tools/i18n.py pot     scan the sources, write lang/caravan.pot (the template)
@@ -19,7 +19,8 @@ what is new, and build.
 
 What is extracted: text given to the LVGL calls and helpers that translate
 (lv_label_set_text, make_btn, make_section, set_label, ...), the format of
-lv_label_set_text_fmt, and anything inside TR("...") or N_("..."). Leading
+lv_label_set_text_fmt, anything inside TR("...") or N_("..."), and the web page's
+T("...") texts in web_page.h. Leading
 spaces, line breaks and LVGL symbols are left out of the text, as tr() does.
 """
 import os, re, sys, datetime
@@ -28,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANG_DIR = os.path.join(ROOT, "lang")
 POT = os.path.join(LANG_DIR, "caravan.pot")
 OUT_H = os.path.join(ROOT, "lang_tables.h")
-SKIP_FILES = {"web.cpp", "lang_tables.h"}
+SKIP_FILES = {"lang_tables.h"}
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from strings import groups, has_words, LIT  # noqa: E402
@@ -131,6 +132,13 @@ def extract():
             text = strip_prefix(text)
             if not re.search(r"[A-Za-z]{2,}", re.sub(r"%[-+ #0-9.]*[a-zA-Z]", "", text)): continue
             found.setdefault(text, []).append(f"{f}:{ln}")
+    # the web page's texts: T("...") in its JavaScript (web.cpp serves them translated at /lang)
+    page = os.path.join(ROOT, "web_page.h")
+    if os.path.exists(page):
+        src = open(page, encoding="utf-8").read()
+        for m in re.finditer(r'(?<![\w$])T\("([^"\\]*)"', src):
+            ln = src.count("\n", 0, m.start()) + 1
+            found.setdefault(m.group(1), []).append(f"web_page.h:{ln}")
     return found
 
 def write_pot(found):

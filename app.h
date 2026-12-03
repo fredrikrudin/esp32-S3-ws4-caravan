@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 #pragma once
 /*
  * esp32-S3-ws4-caravan - shared declarations
@@ -93,7 +93,7 @@ LV_FONT_DECLARE(font_clock_96)
 /* Firmware version. Bump the minor number when something user-visible changes,
    the major when the settings format does. Shown in Settings -> About, on the
    web page and in the first log line. */
-#define FW_VERSION "1.0"
+#define FW_VERSION "1.1.0"
 
 #define MDNS_NAME "caravan"         // web page at http://caravan.local/
 #define DEFAULT_WEB_NAME "Caravan"  // title of the web page until renamed in Settings
@@ -143,10 +143,19 @@ struct Weather {
   float temp = 0, feels = 0, wind = 0;
   int humidity = 0, code = 0;
   float today_max = 0, today_min = 0;
+  int sunrise_min = 6 * 60, sunset_min = 20 * 60;  // today, minutes after local midnight
   char fc_day[3][8] = {};
   int fc_code[3] = {};
   float fc_max[3] = {}, fc_min[3] = {};
   time_t fetched = 0;
+};
+
+/* A remembered WiFi network. Up to MAX_WIFI are kept, the most recently used first:
+   the board joins whichever of them is in range (the strongest if several are). */
+#define MAX_WIFI 5
+struct WifiCred {
+  char ssid[33];
+  char pass[65];
 };
 
 /* Settings and network results, protected by g_mtx */
@@ -154,6 +163,8 @@ struct Shared {
   // settings (stored in NVS)
   char ssid[33] = "";
   char pass[65] = "";
+  WifiCred wifis[MAX_WIFI] = {};  // remembered networks, most recent first ("wifis" in flash)
+  uint8_t wifis_ver = 0;          // changes whenever the list does (for the Settings line)
   char city[64] = "";
   char place[96] = "";
   float lat = 0, lon = 0;
@@ -387,6 +398,10 @@ extern RuuviHist ruuvi_hist[MAX_RUUVI];
 extern volatile bool cmd_save_lang;  // a new language was chosen: save lang_pending (the UI then restarts)
 extern char lang_pending[LANG_CODE_LEN];
 extern volatile bool cmd_save_ruuvi, cmd_save_vic, cmd_save_scan, cmd_save_bl, cmd_save_relay, cmd_save_bms, cmd_save_web, cmd_save_feat, cmd_save_shelly, cmd_save_alarm, cmd_save_sched, cmd_save_splash;
+extern volatile bool cmd_save_wifis;  // the remembered networks changed
+bool wifi_saved_pass(const char *ssid, char *pass, size_t n);  // remembered password for a network (takes the lock)
+void wifi_remember(const char *ssid, const char *pass);       // put first in the list (call with the lock held)
+bool wifi_forget(const char *ssid);                            // (call with the lock held)
 extern volatile bool scan_restart;
 
 /* Features that can be switched off in Settings (services stop too) */
@@ -421,6 +436,10 @@ void set_wifi_status(const char *fmt, ...);
 void set_loc_status(const char *fmt, ...);
 void mac_short(const char *addr, char *out);  // "AA:BB:CC:DD:EE:FF" -> "EEFF"
 const char *wmo_text(int code);               // weather code -> text
+/* Weather symbols (font_weather.c, Font Awesome Free): one glyph each, in their own font */
+LV_FONT_DECLARE(font_weather_24)
+const char *wx_symbol(int code, bool day, uint32_t *color);  // weather code -> symbol and its colour
+bool wx_daytime(const Weather &w);                          // between today's sunrise and sunset
 String url_encode(const char *s);
 
 /* ================================================================== */
@@ -431,6 +450,10 @@ void board_init();  // IO expander, touch, display, LVGL
 void set_backlight(uint8_t pct);
 /* Onboard LiPo, measured by the CH32 chip. false = no battery connected. */
 bool board_battery(float *volts, int *percent, bool *charging);
+int board_charger_stat();    // charger status pin: 1 charging, 0 not, -1 no reading
+void board_release_power();  // release SYS_EN: on battery the board switches off
+void power_key_service();    // loop(): the power button (GPIO16)
+#define POWER_KEY_GPIO 16    // SYS_OUT on the V4.0 schematic: low while the power button is pressed
 
 /* net.cpp */
 void net_start();                     // starts the network task (WiFi, NTP, weather, flash writes)
@@ -465,7 +488,8 @@ const char *vic_status(const VicData &d, uint8_t type, uint32_t now);
 /* ble.cpp */
 void ble_start();
 void ble_scan_service();          // call from loop()
-#define BATT_SCAN_S 300  // on the LiPo: one Bluetooth scan every 5 minutes
+#define WIFI_COUNTRY "SE"  // WiFi channels 1-13 (any EU code gives the same channels)
+#define BATT_SCAN_S SCAN_MAX_S  // on the LiPo: one Bluetooth scan every 6 minutes, the longest
 void ble_pause_scan(bool pause);  // stop scanning while connecting to a device
 
 /* bms.cpp (experimental: battery BMS over BLE, JBD protocol + diagnostics) */
@@ -498,10 +522,6 @@ int sd_log_delete_old();
 void sd_list_files(String &out);
 fs::FS &sd_fs();  // the mounted card (SD mode or SPI mode)
 
-/* sw6106.cpp (power bank controller, where fitted) */
-void sw6106_begin();
-void sw6106_service();  // call from loop(): keep-alive against light-load shutdown
-bool sw6106_present();
 
 /* watchdog.cpp: restarts the board if loop() hangs, and says where it was */
 void watchdog_begin();             // in setup(), after log_begin()
@@ -591,7 +611,8 @@ lv_obj_t *make_row(lv_obj_t *parent, lv_flex_align_t main_align);
 lv_obj_t *make_btn(lv_obj_t *parent, const char *txt, lv_event_cb_t cb);
 lv_obj_t *make_ta(lv_obj_t *parent, const char *placeholder, void (*on_ready)() = nullptr, bool hex = false);
 lv_obj_t *make_heading(lv_obj_t *parent, const char *txt);
-lv_obj_t *make_section(lv_obj_t *parent, const char *title);  // card with a heading, for Settings
+lv_obj_t *make_section(lv_obj_t *parent, const char *title);  // folding card with a heading, for Settings; returns its body
+extern bool sections_start_open;  // cards start open (screenshots), otherwise folded
 lv_obj_t *make_switch_row(lv_obj_t *parent, const char *text, bool on, lv_event_cb_t cb);
 lv_obj_t *make_grey_label(lv_obj_t *parent);
 lv_obj_t *make_slider(lv_obj_t *parent, int min, int max, int val, lv_event_cb_t cb);
@@ -642,6 +663,8 @@ void net_poll_cb(lv_timer_t *t);
 
 /* ui_settings.cpp */
 extern lv_obj_t *lbl_wifi_status, *dd_ssid, *lbl_loc;
+void wifi_ui_refresh();   // the remembered networks line in Settings
+void wifi_ui_selected();  // fills in the password of a remembered network
 void build_settings_tab();
 void bms_settings_refresh(const BmsSeen *seen, int n, uint32_t now);
 void ruuvi_settings_refresh(const RuuviTag *copy, uint32_t now);
@@ -654,6 +677,7 @@ void victron_settings_refresh(const VicCfg *cfg, const VicData *dat, const VicSe
 void build_saver();
 void saver_timer_cb(lv_timer_t *t);
 void saver_show_now();  // dim to the screen saver at once (battery mode)
+void saver_wake();      // back from the screen saver (the power button)
 
 /* ================================================================== */
 /* Translation of text given to LVGL                                  */

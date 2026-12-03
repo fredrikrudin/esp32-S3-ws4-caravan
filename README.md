@@ -1,7 +1,7 @@
-<!-- esp32-S3-ws4-caravan v1.0 -->
+<!-- esp32-S3-ws4-caravan v1.1.0 -->
 # esp32-S3-ws4-caravan
 
-**Version 1.0** - the first release. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.0.0** - the first release. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 [![CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](LICENSE.md) Free for non-commercial use - see [License](#license). Written with the help of Claude (Anthropic's AI).
 
@@ -15,7 +15,7 @@ Caravan display for the **Waveshare ESP32-S3-Touch-LCD-4 (V4)**, the 480×480 to
 | | |
 |---|---|
 | ![Home](screen-home.png) | ![Power](screen-power.png) |
-| **Home** – clock between battery and solar gauges, ten-minute graphs under each, temperatures and relays below, WiFi signal top right | **Power** – the battery in the middle, chargers left, AC side right, DC loads below; each connection lights up in its own colour while energy flows |
+| **Home** – clock between battery and solar gauges, ten-minute graphs under each, the RuuviTags below (temperature over name), weather symbol and outside temperature top left, WiFi signal top right | **Power** – the battery in the middle, chargers left, AC side right, DC loads below; each connection lights up in its own colour while energy flows |
 | ![Alarm](screen-alarm.png) | ![History](screen-history.png) |
 | **Warnings and alarms** – a banner on Home, orange for warnings and red for alarms | **History** – solar and consumption per hour or per day, reached by tapping a Power tile |
 | ![Ruuvi](screen-ruuvi.png) | ![Weather](screen-weather.png) |
@@ -36,8 +36,8 @@ Caravan display for the **Waveshare ESP32-S3-Touch-LCD-4 (V4)**, the 480×480 to
 
 | Tab | What it shows |
 |---|---|
-| **⌂ Start** | Large clock and date between two gradient gauges: battery on the left with Time To Go, solar on the right. Ten-minute graphs under each, then inside and outside temperature and how many relays are on. A warning banner appears across the top when something needs attention |
-| **Power** | The battery in the middle, chargers on the left, the AC side on the right, DC loads below. Each connection lights up in its device's colour while energy flows, and the solar, battery and loads tiles carry a ten-minute graph. Tap any tile for the history: solar and consumption per hour over 24 hours, or per day over 7 days |
+| **⌂ Start** | Large clock and date between two gradient gauges: battery on the left with Time To Go, solar on the right. Ten-minute graphs under each, then up to three RuuviTags along the bottom, each with its temperature over its name. Top left a weather symbol (sun, moon, clouds, rain, snow, fog, thunder; day or night by today's sunrise and sunset) with the outside temperature, opposite the WiFi signal. A warning banner appears across the top when something needs attention |
+| **Power** | The battery in the middle, chargers on the left, the AC side on the right, DC loads below. Each connection lights up in its device's colour while energy flows, and the solar, battery and loads tiles carry a ten-minute graph. Tap any tile, or the **History** button top right, for the history: solar and consumption per hour over 24 hours, or per day over 7 days |
 | **Temp** | Up to 3 named RuuviTags: temperature, humidity, pressure, tag battery and signal, and a chart of the last 7 days per tag: each day's low (blue) and high (orange), in the colours of Victron VRM. The 7-day high and low sit under the reading. The history is kept in flash, so it survives a restart |
 | **Weather** | Current conditions, high and low, feels-like, humidity, wind and a 3-day forecast (Open-Meteo). Fetched every hour while the screen is awake, never while the screen saver is on (it catches up as soon as the screen wakes), and at once with the **Refresh** button. A failed fetch is tried again after a minute |
 | **Shelly** | Up to 4 plugs or switches, each over **WiFi** (local HTTP RPC) or **Bluetooth** (BLE RPC): power, on/off, and the reason when something fails. Hidden until a device is added |
@@ -53,7 +53,7 @@ device gone quiet, WiFi lost, the relay board not answering, strong wind, and op
 SD card. Thresholds are under Settings → Device → Alarms, and a new alarm can wake the screen.
 
 **Running on the onboard battery**: with a LiPo fitted and the setting switched on, losing
-external power turns the display into a local instrument: WiFi off, Bluetooth listening once every 5 minutes, the screen dimmed until touched,
+external power turns the display into a local instrument: WiFi off, Bluetooth listening once every 6 minutes, the screen dimmed until touched,
 the last readings kept on screen and a "Running on battery" banner along the
 bottom. At your threshold it closes the log, unmounts the card and sleeps.
 
@@ -62,11 +62,11 @@ bottom. At your threshold it closes the log, unmounts the card and sleeps.
 ## Settings
 
 Settings has its own row of tabs, so no page is more than a couple of screens long.
-Each page is a column of cards.
+Each page is a column of cards that start folded: tap a card's heading to open it, tap again to fold it.
 
 | Page | Cards |
 |---|---|
-| **Connect** | **WiFi** (scan, password, status) &middot; **Web page** (run the server, name, password, remote admin) &middot; **Weather location** |
+| **Connect** | **WiFi** (scan, password, status, up to 5 remembered networks, Leave) &middot; **Web page** (run the server, name, password, remote admin) &middot; **Weather location** |
 | **Sensors** | **Temperature** (up to 3 RuuviTags) &middot; **Battery (BMS)** &middot; **Victron devices** (add, name, encryption key, live status) &middot; **Sensor scan interval** |
 | **Control** | **Shelly** (WiFi or Bluetooth, up to 4) &middot; **Schedules** (per relay and Shelly device) &middot; **Relays** (address, active low, count, names) &middot; **I2C devices** |
 | **Device** | **Language** (English, Svenska) &middot; **Power** (onboard LiPo, battery mode and its shutdown threshold) &middot; **Display** (brightness, screen saver brightness) &middot; **Alarms** (thresholds, wake the screen, SD warning) &middot; **SD card** (mount, eject, probe, logs, CSV, backup) &middot; **Debug** (serial monitor, performance log) &middot; **About** &middot; **System** (restart, shut down, full reset) |
@@ -116,11 +116,14 @@ After 30 seconds without touch, a screen saver shows a dim clock and lowers the 
 
 The version is `FW_VERSION` in `app.h`. It is shown under Settings → Device → About, on the
 web page and in the first log line, and every file carries it on its first line as a comment
-(`// esp32-S3-ws4-caravan v1.0`). To change it everywhere at once:
+(`// esp32-S3-ws4-caravan v1.0.0`). To change it everywhere at once:
 
 ```
-python3 tools/set_version.py 1.1
+python3 tools/set_version.py 1.0.1
 ```
+
+Versions are numbered **1.MINOR.PATCH**: fixes raise the last number (1.0.1, 1.0.2 ...),
+new features raise the middle one and reset the last (1.1.0, 1.2.0 ...).
 
 Run it without a number after adding a file, to tag the new file with the current version.
 Every change gets an entry in [CHANGELOG.md](CHANGELOG.md).
@@ -130,7 +133,10 @@ Every change gets an entry in [CHANGELOG.md](CHANGELOG.md).
 1. Install the libraries and set the Arduino IDE options listed below.
 2. Open `esp32-S3-ws4-caravan.ino` and upload.
 3. On the board, open **⚙ Settings**:
-   - **WiFi:** tap Scan, pick your network, enter the password, tap Connect.
+   - **WiFi:** tap Scan, pick your network, enter the password, tap Connect. Each network that connects is
+     remembered (up to 5, for example home and the caravan): the board joins whichever is in range,
+     the strongest if several are, and looks again a minute after losing the connection. Picking a
+     remembered network fills in its password; **Leave** removes the one chosen in the list.
    - **Weather location:** type a city (or `City, Country`) and tap Set.
    - **RuuviTags:** pick a tag from the list, tap Add and give it a name. Up to 3 tags; tap one in the list to rename or delete it.
    - **Victron devices:** pick a device, tap Add, then enter a name and its 32-character encryption key.
@@ -163,7 +169,6 @@ Everything is in one flat folder. `app.h` holds the shared configuration, data t
 | `victron.cpp` | Victron decryption and decoding |
 | `schedule.cpp` | Timed switching for relays and Shelly devices |
 | `ui_schedule.cpp` | Schedule editing in Settings |
-| `sw6106.cpp` | Power bank controller keep-alive, where fitted |
 | `relays.cpp` | PCF8574 relays and I2C scan |
 | `ui_common.cpp` | Tabs, keyboard, widget helpers, timers |
 | `ui_home.cpp` | Home tab (start page) |
@@ -180,6 +185,7 @@ Everything is in one flat folder. `app.h` holds the shared configuration, data t
 | `ui_victron_settings.cpp` | Victron device settings |
 | `ui_saver.cpp` | Screen saver |
 | `font_clock_96.c` | 96 px clock font for the screen saver (digits, `:` and `-`) |
+| `font_weather.c` | The start page's weather symbols, 24 px, from Font Awesome Free (`tools/gen_font_weather.py`) |
 | `lang.cpp` | Language: looks texts up in the built-in translations, swaps in the Latin-1 fonts |
 | `lang_tables.h` | The built-in translations, generated from `lang/*.po` by `tools/i18n.py` |
 | `font_latin1.c` | The Latin-1 letters (å ä ö é ü ...) missing from LVGL's built-in fonts, used when translated |
@@ -193,13 +199,25 @@ Everything is in one flat folder. `app.h` holds the shared configuration, data t
 ## Libraries
 
 - **lvgl 8.x** (with the `lv_conf.h` from Waveshare's examples)
-- **GFX Library for Arduino** 1.6 or later recommended (Library Manager; tested to compile with 1.6.9).
-  Waveshare's bundled 1.5.3 works too, but it always takes 77 kB of internal RAM for the display's
-  bounce buffers; with 1.6 the firmware sets them to 10 lines and about 58 kB more is free. The
-  boot log says which: `Internal heap after display init: … (bounce buffers 10 lines)`.
+- **GFX Library for Arduino 1.6 or later** (Library Manager; tested with 1.6.9). Strongly
+  recommended over Waveshare's bundled 1.5.3, which always takes 77 kB of internal RAM for the
+  display's bounce buffers. With 1.6 the firmware sets them to 10 lines and about 58 kB more is
+  free. The boot log says which: `Internal heap after display init: … (bounce buffers 10 lines)`.
+
+  Measured on the board (esp32-s3-ws4-caravan-mini, from the boot log):
+
+  | | GFX 1.5.3 | GFX 1.6.9 |
+  |---|---|---|
+  | Internal RAM after display init | 174 kB | 232 kB |
+  | Free after WiFi connected | 45 kB | **104 kB** |
+  | Largest free block | 32 kB | **61 kB** |
+
+  More free internal RAM is what keeps the web server, Bluetooth and the weather lookups
+  reliable. If the picture ever shifts down after the update, see Troubleshooting.
 - **SensorLib** and **WS_CH32_IO**: the versions bundled with Waveshare's ESP32-S3-Touch-LCD-4 examples
 - **ArduinoJson** v7
-- **NimBLE-Arduino** by h2zero, v2.x
+- **NimBLE-Arduino** by h2zero, 2.5.2 or later (tested with 2.5.2). Updating it replaces
+  `src/nimconfig.h`; the firmware needs nothing changed there
 
 ## ESP32-S3-Touch-LCD-4 Library file installation instructions
 
@@ -260,11 +278,19 @@ Switch on **Settings → SD card** to also append everything to `/caravan.log` o
 **Measurements as CSV:** switch on "Log measurements" to append a line to `/data.csv` every 1, 5, 15 or 60 minutes: time, SOC, battery voltage/current/power, solar power and yield, the three RuuviTag temperatures, outside temperature, relays on and Shelly power. Download it from `/files` and open it in a spreadsheet.
 
 **Running on the onboard battery:** with a LiPo in the board's connector and "Keep running on the
-battery" switched on under Settings → Device → Power, losing external power turns the display into
+battery" switched on under Settings → Device → Power (on by default), losing external power turns the display into
 a local instrument: WiFi off, Bluetooth
-listening once every 5 minutes so the readings stay current, the screen dimmed until touched and a "Running on battery" banner along the bottom with the charge left. At the threshold
-you set (20% by default) it closes the log, unmounts the card and sleeps. Plugging power back in
-restarts the board so both radios come up cleanly. A 1200 mAh cell lasts roughly 10–15 hours.
+listening once every 6 minutes so the readings stay current, the screen dimmed until touched and a "Running on battery" banner along the bottom with the charge left. At the threshold
+you set (20% by default) it closes the log, unmounts the card and switches the battery power off.
+Plugging power back in restarts the board so both radios come up cleanly. A 1200 mAh cell lasts
+roughly 10–15 hours. The charger's own status line tells the board when it is charging, so a board
+on USB power is not taken for one on battery.
+
+**The power button** (BAT_PWR, on the side): on battery it switches the board on. A **double press**
+switches it off: on battery the power is cut, on USB power the board sleeps until the button is
+pressed again. A single press wakes the screen. (From Waveshare's V4.0 schematic: the battery
+reaches the board only while this button is held or the CH32 chip holds `SYS_EN` high, which the
+firmware does from the moment it starts.)
 
 **Restart, shut down, full reset:** the System section at the end of Settings. Each asks for confirmation. Shutting down puts the board into deep sleep with the backlight off; the reset button wakes it. A full reset erases every setting, so back up to the card first.
 
@@ -278,7 +304,7 @@ restarts the board so both radios come up cleanly. A 1200 mAh cell lasts roughly
 - ⚠️ Many PCF8574 relay boards pull I2C up to 5 V. The ESP32 is **not** 5 V tolerant: power the PCF8574 from 3.3 V, or make sure its pull-ups go to 3.3 V.
 - **Victron**: enable *Instant readout via Bluetooth* in VictronConnect and copy the encryption key from *Product info*.
 - **Battery tab (experimental)**: pick the battery in the list and tap Connect. Close the ECO-WORTHY app first, as the battery accepts only one Bluetooth connection. Batteries with a JBD BMS are decoded; for other BMS types the tab and the Serial Monitor show the GATT services and raw data, which is what's needed to add support.
-- **Weather** uses plain HTTP: HTTPS needs more internal RAM than is free with WiFi, Bluetooth and the display running.
+- **Weather** uses plain HTTP. HTTPS needs about 40 kB of internal RAM in one piece, which GFX Library 1.5.3 leaves no room for; with 1.6 there is room (61 kB largest block), but plain HTTP works and keeps that memory for the rest.
 
 ## Troubleshooting
 
@@ -290,7 +316,7 @@ restarts the board so both radios come up cleanly. A 1200 mAh cell lasts roughly
 | Victron device shows "No signal" | Out of range, or Instant readout switched off |
 | Relays show "No answer from PCF8574" | Wrong address (run the I2C scan), wiring, or power |
 | Relays switch the wrong way | Toggle *Active low* in Settings |
-| Image shifted down (tab bar too low) | The RGB panel lost sync, usually at startup. Press reset. The pixel clock is 10 MHz and the panel uses bounce buffers (`BOUNCE_LINES` in `board.cpp`, with GFX Library 1.6 or later); if it happens often, try 20 lines |
+| Image shifted down (tab bar too low) | The RGB panel lost sync, usually at startup or under heavy load. Press reset. The pixel clock is 10 MHz and the panel uses bounce buffers (`BOUNCE_LINES` in `board.cpp`, 10 lines with GFX Library 1.6 or later). If it happens often, set `BOUNCE_LINES` to 20: still about 40 kB less than GFX 1.5.3 |
 
 ## License
 

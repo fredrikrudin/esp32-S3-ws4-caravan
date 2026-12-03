@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Ruuvi tab: one card per RuuviTag added in Settings (max MAX_RUUVI).
  * Left: name, temperature, humidity and pressure, the 7-day high and low.
  * Right: the last 7 days as bars in the style of Victron VRM's charts, the day's

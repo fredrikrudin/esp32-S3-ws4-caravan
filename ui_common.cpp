@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* UI core: tabview, on-screen keyboard, widget helpers, timers.
    All LVGL code runs in the Arduino loop task only. */
 #include "app.h"
@@ -105,6 +105,23 @@ lv_obj_t *make_heading(lv_obj_t *parent, const char *txt) {
 }
 
 /* A Settings section: a card with a heading, so the page reads as groups */
+/* A Settings card: a heading that folds the card open and shut, and a body for the
+   rows. Cards start folded, so a page is a short list of headings; a tap on a
+   heading shows that card. Returns the body: callers add their rows to it, and
+   whatever they hide themselves stays hidden when the card opens. */
+bool sections_start_open = false;  // the screenshot tool opens them all
+
+static void section_toggle_cb(lv_event_t *e) {
+  lv_obj_t *head = lv_event_get_current_target(e);
+  lv_obj_t *body = (lv_obj_t *)lv_event_get_user_data(e);
+  lv_obj_t *arrow = lv_obj_get_child(head, 1);
+  bool open = lv_obj_has_flag(body, LV_OBJ_FLAG_HIDDEN);
+  if (open) lv_obj_clear_flag(body, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(body, LV_OBJ_FLAG_HIDDEN);
+  (lv_label_set_text)(arrow, open ? LV_SYMBOL_UP : LV_SYMBOL_DOWN);
+  if (open) lv_obj_scroll_to_view(lv_obj_get_parent(head), LV_ANIM_ON);  // the opened card comes into view
+}
+
 lv_obj_t *make_section(lv_obj_t *parent, const char *title) {
   lv_obj_t *card = lv_obj_create(parent);
   lv_obj_set_size(card, LV_PCT(100), LV_SIZE_CONTENT);
@@ -113,10 +130,32 @@ lv_obj_t *make_section(lv_obj_t *parent, const char *title) {
   lv_obj_set_style_pad_row(card, 10, 0);
   lv_obj_set_style_radius(card, 8, 0);
   lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_t *h = lv_label_create(card);
+
+  /* heading: the title, and an arrow on the right; the whole line is the button */
+  lv_obj_t *head = lv_obj_create(card);
+  lv_obj_remove_style_all(head);
+  lv_obj_set_size(head, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_ext_click_area(head, 14);  // the card's padding counts too
+  lv_obj_add_flag(head, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(head, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *h = lv_label_create(head);
   lv_label_set_text(h, title);
   lv_obj_set_style_text_color(h, lv_palette_main(LV_PALETTE_BLUE), 0);
-  return card;
+  lv_obj_t *arrow = lv_label_create(head);
+  (lv_label_set_text)(arrow, sections_start_open ? LV_SYMBOL_UP : LV_SYMBOL_DOWN);
+  lv_obj_set_style_text_color(arrow, lv_palette_main(LV_PALETTE_BLUE), 0);
+
+  lv_obj_t *body = lv_obj_create(card);
+  lv_obj_remove_style_all(body);
+  lv_obj_set_size(body, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(body, 10, 0);
+  lv_obj_clear_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+  if (!sections_start_open) lv_obj_add_flag(body, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_event_cb(head, section_toggle_cb, LV_EVENT_CLICKED, body);
+  return body;
 }
 
 /* Label on the left, switch on the right */

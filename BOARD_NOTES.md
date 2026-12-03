@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.0 -->
+<!-- esp32-S3-ws4-caravan v1.1.0 -->
 # Board notes: Waveshare ESP32-S3-Touch-LCD-4 (V4)
 
 Things that cost time to find out, so the next project doesn't have to.
@@ -37,15 +37,39 @@ and looks like a dead board.
 `WS_CH32_IO::OUT_DISPLAY_ON` keeps the display and touch alive; keep those bits set in any write.
 
 **The onboard LiPo can be measured**: `WS_CH32_IO::readBatteryVoltage(Wire, &v, &raw, 4)` via the CH32's
-ADC (divider 3.0, reference 3.3 V). Below ~2.5 V means no cell is connected. There is no
-charge-status line, so charging has to be inferred (a cell at 4.15 V or above is on charge).
+ADC (divider 3.0, reference 3.3 V). Below ~2.5 V means no cell is connected. The charger's STAT
+line reaches the CH32 as EXIO0 (see "From the V4.0 schematic" below): read it from the input
+register (0x04, bit 0, low = charging) after making EXIO0 an input.
 Pass the `raw` pointer: leaving it at its `nullptr` default crashes with `LoadProhibited`,
 `EXCVADDR 0x00000000`.
 
-**SW6106 power bank controller (0x3C), on some revisions**: switches its output off under a
-light load, which is exactly what the board looks like on battery with the screen dimmed and the
-radios off. Write 0x0A to register 0x38 once, then 0x01 to register 0x03 about once a second as a
-keep-alive. Not present on every board; an I2C scan settles it.
+**From the V4.0 schematic** (`hardware/schematics/ESP32-S3-Touch-LCD-4 V4.0.pdf` in Waveshare's
+repository, read in December 2026):
+
+| What | Where |
+|---|---|
+| Charger and battery boost | **ETA6098** (not an SW6106: the firmware's SW6106 keep-alive is gone) |
+| Charger status (STAT, open drain, low while charging) | CH32 **EXIO0** |
+| Touch reset / touch INT | EXIO1 / EXIO2 |
+| LCD reset | EXIO3 |
+| SD card chip select (the card is wired for SPI: MOSI 1, SCK 2, MISO 4) | EXIO4 |
+| **SYS_EN**: holds the battery power switch (Q4) on | EXIO5 |
+| Buzzer / RTC alarm | EXIO6 / EXIO7 |
+| Power button (Key1, BAT_PWR), readable | **GPIO16** (SYS_OUT, pulled up by R22, low while pressed) |
+| Red LED (PWR1) | 3.3 V → 1 kΩ → LED → GND: on whenever the board has power, **not controllable** |
+| QMI8658 motion sensor | footprint only (NC) |
+
+On battery, power reaches the board only while the power button is held or SYS_EN is high.
+Clearing SYS_EN (or making EXIO5 an input) switches a battery-powered board off at once, so
+**never write the output or direction register without SYS_EN**. Direction bit 1 = output
+(Waveshare's driver); the CH32 starts with every pin an output.
+
+**GT911 with an empty configuration** (ESPHome issue 23642): released too soon after reset, the
+chip comes up at 0x14 with config version 0 and 0x0 resolution and never reports a touch. Hold
+reset low for 200 ms with INT low, then wait 300 ms; check the config version at 0x8047.
+
+**Backlight**: register 0x05, inverted: 0 = full, 255 = fully off (Waveshare issue 14). The
+ESPHome V4 board file caps the dim end at 247; the firmware does the same except for "off".
 
 **Touch (GT911) sometimes doesn't answer after an upload.** A full power cycle clears it.
 Not a code fault; don't chase it.
