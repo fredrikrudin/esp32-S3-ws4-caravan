@@ -1,5 +1,5 @@
 #!/bin/sh
-# esp32-S3-ws4-caravan v1.0
+# esp32-S3-ws4-caravan v1.1.0
 # Renders the README screenshots with the firmware's own UI code, on a PC (Linux or macOS, g++).
 # Usage: sh tools/screenshots/build.sh    (from the sketch folder; output in tools/screenshots/out_*)
 set -e
@@ -22,6 +22,7 @@ for f in "$SKETCH"/ui_*.cpp "$SKETCH"/lang.cpp "$SKETCH"/ruuvi_hist.cpp "$SKETCH
 done
 gcc -O1 -w $INC -c "$SKETCH/font_latin1.c" -o "$WORK/ui/font_latin1.o"
 gcc -O1 -w $INC -c "$SKETCH/font_clock_96.c" -o "$WORK/ui/font_clock_96.o"
+gcc -O1 -w $INC -c "$SKETCH/font_weather.c" -o "$WORK/ui/font_weather.o"
 g++ -std=gnu++17 -O0 -w $INC -o "$WORK/shots" "$HERE/shots.cpp" "$WORK"/ui/*.o "$WORK/liblvgl.a" -lm
 mkdir -p "$HERE/out_en" "$HERE/out_sv"
 "$WORK/shots" en "$HERE/out_en"

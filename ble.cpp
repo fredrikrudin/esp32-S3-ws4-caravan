@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* BLE scanning (NimBLE-Arduino 2.x). Every advertisement is offered to the
    RuuviTag and Victron decoders (which ignore data that isn't theirs), and
    named devices are listed for the Battery tab. */
@@ -135,7 +135,7 @@ void ble_scan_service() {
   scan->setActiveScan(tab_visible(tab_settings));
   /* On the LiPo WiFi is off, so a scan can have the radio to itself (window =
      interval) and runs a little longer, to be sure of catching every device in the
-     one scan per 5 minutes; the radio sleeps in between. */
+     one scan per 6 minutes; the radio sleeps in between. */
   bool batt = power_on_battery();
   scan->setWindow(batt ? 100 : 50);
   scan->start(batt ? 5000 : 3000, false, true);  // not "continue": starts with an empty list

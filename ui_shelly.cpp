@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Shelly tab: on/off and power for each paired Shelly device,
    plus the "Shelly (Bluetooth)" section in Settings, where devices are paired. */
 #include "app.h"

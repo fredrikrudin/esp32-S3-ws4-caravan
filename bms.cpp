@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Battery BMS over BLE.
  *
  * Two protocols are supported, both used by ECO-WORTHY batteries:

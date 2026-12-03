@@ -1,5 +1,6 @@
-// esp32-S3-ws4-caravan v1.0
-/* Screenshot harness: the real UI code with example data, rendered by LVGL on a PC */
+// esp32-S3-ws4-caravan v1.1.0
+/* Web page preview: the real web server code with example data, on a PC.
+   Open http://localhost:8080/ in a browser. */
 #include "app.h"
 #include <sys/time.h>
 #include <WiFi.h>
@@ -16,6 +17,8 @@ uint32_t esp_random() { return 4; }
 void esp_deep_sleep_start() {}
 void *heap_caps_malloc(size_t n, uint32_t) { return malloc(n); }
 void *heap_caps_calloc(size_t n, size_t s, uint32_t) { return calloc(n, s); }
+/* internal RAM free, as the server sees it: PREVIEW_FREE=8000 tries the low-memory path */
+size_t heap_caps_get_free_size(uint32_t) { const char *e = getenv("PREVIEW_FREE"); return e ? atoi(e) : 40000; }
 SemaphoreHandle_t xSemaphoreCreateMutex() { static int x; return &x; }
 int xSemaphoreTake(SemaphoreHandle_t, uint32_t) { return 1; }
 int xSemaphoreGive(SemaphoreHandle_t) { return 1; }
@@ -32,8 +35,6 @@ size_t Preferences::getString(const char *, char *b, size_t n) { if (n) b[0] = 0
 uint8_t Preferences::getUChar(const char *, uint8_t d) { return d; }
 bool Preferences::isKey(const char *) { return false; }
 size_t Print::write(const uint8_t *, size_t n) { return n; }
-String::String(const char *) {}
-String &String::operator+=(char) { return *this; }
 fs::File fs::FS::open(const char *, const char *, bool) { return fs::File(); }
 void fs::File::close() {}
 fs::File::operator bool() const { return false; }
@@ -44,7 +45,13 @@ int mbedtls_aes_crypt_ecb(mbedtls_aes_context *, int, const unsigned char[16], u
 void mbedtls_aes_init(mbedtls_aes_context *) {}
 void mbedtls_aes_free(mbedtls_aes_context *) {}
 /* ---------------- firmware stubs ---------------- */
-void logf(const char *, ...) {}
+void logf(const char *fmt, ...) {  // the board's log goes to the terminal
+  va_list ap;
+  va_start(ap, fmt);
+  vfprintf(stderr, fmt, ap);
+  va_end(ap);
+  fputc('\n', stderr);
+}
 void log_fault(const char *, ...) {}
 void serf(const char *, ...) {}
 void serln(const char *) {}
@@ -85,37 +92,8 @@ bool shelly_present() { return true; }
 void shelly_remove(int) {}
 void shelly_retry(int) {}
 void shelly_set(int, bool) {}
-bool sw6106_present() { return false; }
-void web_password_changed() {}
-/* ---------------- display ---------------- */
-static lv_color_t fb[480 * 480];
-static void flush(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *c) {
-  for (int y = a->y1; y <= a->y2; y++)
-    for (int x = a->x1; x <= a->x2; x++) fb[y * 480 + x] = *c++;
-  lv_disp_flush_ready(d);
-}
-static void save(const char *path) {
-  lv_refr_now(NULL);
-  FILE *f = fopen(path, "wb");
-  fwrite(fb, sizeof(fb), 1, f);
-  fclose(f);
-}
-static lv_obj_t *find_class(lv_obj_t *o, const lv_obj_class_t *cls) {
-  for (uint32_t i = 0; i < lv_obj_get_child_cnt(o); i++) {
-    lv_obj_t *c = lv_obj_get_child(o, i);
-    if (lv_obj_check_type(c, cls)) return c;
-    if (lv_obj_t *r = find_class(c, cls)) return r;
-  }
-  return NULL;
-}
-static void run_timers() {
-  for (int i = 0; i < 4; i++) {
-    ms += 1000;
-    lv_tick_inc(1000);
-    lv_disp_trig_activity(NULL);  // no screen saver
-    lv_timer_handler();
-  }
-}
+int board_charger_stat() { return 0; }
+void board_release_power() {}
 /* ---------------- example data ---------------- */
 static void example_data(bool alarm) {
   time_t now = time(nullptr);
@@ -195,73 +173,55 @@ static void example_data(bool alarm) {
   feat_csv = true;
   feat_battmode = true;
 }
-/* ---------------- main ---------------- */
-int main(int argc, char **argv) {
-  const char *lang = argc > 1 ? argv[1] : "en";
-  const char *outdir = argc > 2 ? argv[2] : ".";
-  strlcpy(ui_lang, lang, sizeof(ui_lang));
-  lv_init();
-  static lv_disp_draw_buf_t db;
-  static lv_color_t buf[480 * 480];
-  lv_disp_draw_buf_init(&db, buf, NULL, 480 * 480);
-  static lv_disp_drv_t drv;
-  lv_disp_drv_init(&drv);
-  drv.hor_res = 480; drv.ver_res = 480; drv.flush_cb = flush; drv.draw_buf = &db; drv.full_refresh = 1;
-  lv_disp_drv_register(&drv);
 
+/* ---------------- what the screen code would provide ---------------- */
+void format_local_time(char *tb, char *db) {
+  time_t t = time(nullptr);
+  struct tm tm;
+  localtime_r(&t, &tm);
+  strftime(tb, 16, "%H:%M", &tm);
+  if (ui_translated)  // as ui_weather.cpp does on the board
+    snprintf(db, 64, "%s %d %s %d", tr_weekday(tm.tm_wday), tm.tm_mday, tr_month(tm.tm_mon), tm.tm_year + 1900);
+  else
+    strftime(db, 64, "%A %d %B %Y", &tm);
+}
+void log_dump(String &out) { out = "21:00:01 esp32-S3-ws4 preview\n21:00:02 Web server: http://caravan.local/\n"; }
+void sd_list_files(String &out) { out = "/caravan.log\t186000\n/data.csv\t52000\n/settings.json\t2100\n"; }
+void yield() {}
+void delayMicroseconds(unsigned) {}
+/* ---------------- main ---------------- */
+#include <chrono>
+#include <thread>
+int main(int argc, char **argv) {
+  bool alarm = false;
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "alarm")) alarm = true;
+    else strlcpy(ui_lang, argv[i], LANG_CODE_LEN);  // e.g. "sv": the page in Swedish
+  }
   state_init();
   lang_begin();
   history_begin();
   alarms_begin();
   schedule_begin();
-  bool alarm = argc > 3 && !strcmp(argv[3], "alarm");
   example_data(alarm);
-  build_ui();
-  lv_obj_t *tv = lv_obj_get_parent(lv_obj_get_parent(tab_home));
-  char p[256];
-  auto shot = [&](lv_obj_t *tab, const char *name) {
-    lv_tabview_set_act(tv, lv_obj_get_index(tab), LV_ANIM_OFF);
-    run_timers();
-    snprintf(p, sizeof(p), "%s/%s.raw", outdir, name);
-    save(p);
-  };
-  if (alarm) {
-    alarms_check();
-    shot(tab_home, "alarm");
-    return 0;
+  feat_remote = true;
+  strcpy(g.web_name, "Caravan");
+  for (;;) {
+    static unsigned long last = 0;
+    ms = (unsigned long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    for (int i = 0; i < 4; i++) vic_data[i].last_seen = ms - 2000;
+    for (int i = 0; i < 3; i++) tags[i].last_seen = ms - 2000;
+    if (ms - last > 1000) { last = ms; alarms_check(); }
+    web_service();
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
-  shot(tab_home, "home");
-  shot(tab_power, "power");
-  shot(tab_temp, "ruuvi");
-  shot(tab_weather, "weather");
-  shot(tab_relays, "relays");
-  shot(tab_shelly, "shelly");
-  /* Settings pages: the inner tabview */
-  lv_tabview_set_act(tv, lv_obj_get_index(tab_settings), LV_ANIM_OFF);
-  lv_obj_t *inner = find_class(tab_settings, &lv_tabview_class);
-  const char *pages[] = { "settings", "settings-sensors", "settings-control", "settings-device" };
-  for (int i = 0; i < 4 && inner; i++) {
-    lv_tabview_set_act(inner, i, LV_ANIM_OFF);
-    run_timers();
-    snprintf(p, sizeof(p), "%s/%s.raw", outdir, pages[i]);
-    save(p);
-  }
-  /* Device page scrolled to the end: Debug, About, System */
-  if (inner) {
-    lv_tabview_set_act(inner, 3, LV_ANIM_OFF);
-    lv_obj_t *page = lv_tabview_get_content(inner);
-    page = lv_obj_get_child(page, 3);
-    lv_obj_update_layout(page);
-    lv_obj_scroll_to_y(page, LV_COORD_MAX, LV_ANIM_OFF);
-    lv_obj_scroll_by(page, 0, 215, LV_ANIM_OFF);  // back up to the Debug card
-    run_timers();
-    snprintf(p, sizeof(p), "%s/settings-debug.raw", outdir);
-    save(p);
-  }
-  /* History screen */
-  show_history_screen();
-  for (int i = 0; i < 3; i++) run_timers();
-  snprintf(p, sizeof(p), "%s/history.raw", outdir);
-  save(p);
-  return 0;
 }
+/* ---------------- more stand-ins ---------------- */
+RuuviHist ruuvi_hist[MAX_RUUVI];
+fs::File fs::FS::open(const String &, const char *, bool) { return fs::File(); }
+bool fs::File::isDirectory() { return false; }
+IPAddress WiFiClass::localIP() { return IPAddress(); }
+String IPAddress::toString() const { return String("127.0.0.1"); }
+/* ble.cpp stand-ins */
+uint32_t sensor_stale_ms(uint32_t base_ms) { return base_ms; }
+void ble_scan_now() {}

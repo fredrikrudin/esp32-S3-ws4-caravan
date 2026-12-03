@@ -12,40 +12,7 @@
 typedef uint8_t byte;
 size_t strlcpy(char *, const char *, size_t);
 size_t strlcat(char *, const char *, size_t);
-class String {
- public:
-  String(const char *s = "");
-  String(int);
-  String(unsigned);
-  String(long);
-  String(unsigned long);
-  String(float, int = 2);
-  String(double, int = 2);
-  const char *c_str() const;
-  unsigned length() const;
-  String substring(unsigned, unsigned = 0) const;
-  int lastIndexOf(char) const;
-  int indexOf(const char *) const;
-  int indexOf(char) const;
-  bool endsWith(const char *) const;
-  bool startsWith(const char *) const;
-  bool operator==(const char *) const;
-  bool operator!=(const char *) const;
-  bool operator==(const String &) const;
-  bool operator!=(const String &) const;
-  String operator+(const String &) const;
-  String operator+(const char *) const;
-  String &operator+=(const String &);
-  String &operator+=(const char *);
-  String &operator+=(char);
-  void reserve(unsigned);
-  bool isEmpty() const;
-  char operator[](unsigned) const;
-  int toInt() const;
-  void trim();
-  void toLowerCase();
-};
-String operator+(const char *, const String &);
+#include "WStringPreview.h"
 class Print {
  public:
   size_t printf(const char *, ...);
@@ -126,7 +93,15 @@ int analogRead(int);
 #define FILE_APPEND "a"
 uint32_t esp_random();
 #define constrain(amt, low, high) ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)))
-#define min(a, b) ((a) < (b) ? (a) : (b))
-#define max(a, b) ((a) > (b) ? (a) : (b))
+#include <algorithm>
+using std::min;
+using std::max;
 void delayMicroseconds(unsigned);
 #define INPUT_PULLUP 2
+
+
+#define MALLOC_CAP_DEFAULT 0
+typedef int portMUX_TYPE;
+#define portMUX_INITIALIZER_UNLOCKED 0
+#define portENTER_CRITICAL(m) ((void)(m))
+#define portEXIT_CRITICAL(m) ((void)(m))

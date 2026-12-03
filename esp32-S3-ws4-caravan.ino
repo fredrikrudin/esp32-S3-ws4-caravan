@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /*
  * esp32-S3-ws4-caravan
  * Caravan display for the Waveshare ESP32-S3-Touch-LCD-4 (V4, CH32V003 IO expander).
@@ -36,7 +36,6 @@ void setup() {
   history_begin();
   alarms_begin();
   schedule_begin();
-  sw6106_begin();  // stop the power bank chip switching off under a light load
   state_init();
   load_cfg();
   splash_show();  // the starting screen, now that its settings are known
@@ -82,8 +81,8 @@ void loop() {
   battery_monitor();
   wd_stage("schedules");
   schedule_service();
-  wd_stage("sw6106");
-  sw6106_service();
+  wd_stage("power key");
+  power_key_service();
   wd_stage("ui");
   lv_timer_handler();
   delay(5);

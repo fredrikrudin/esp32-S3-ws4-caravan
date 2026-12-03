@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* font_latin1: the Latin-1 letters LVGL's built-in Montserrat fonts lack
  * (U+00A1-U+00FF, OE, oe, euro), rendered from Montserrat Medium, 4 bpp.
  * Each font falls back to the built-in Montserrat of the same size, and has a

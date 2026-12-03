@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Screen saver: dim clock + battery state of charge, lower backlight,
    after SAVER_TIMEOUT_MS without touch.
    It is a separate LVGL screen, so the main UI isn't redrawn while it shows. */
@@ -49,6 +49,12 @@ static void saver_wake_cb(lv_event_t *e) {
   set_backlight(bl_normal);
   lv_scr_load(main_scr);
   lv_disp_trig_activity(NULL);
+}
+
+/* Wake from the screen saver without a touch (the power button) */
+void saver_wake() {
+  if (lv_scr_act() == saver_scr) saver_wake_cb(NULL);
+  else lv_disp_trig_activity(NULL);
 }
 
 void build_saver() {

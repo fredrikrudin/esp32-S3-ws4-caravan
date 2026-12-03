@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Settings tab: WiFi, web page password, weather location, RuuviTags, display, sensor scan interval.
    The Victron, relay board and I2C sections live in their own files. */
 #include "app.h"
@@ -43,6 +43,43 @@ static void connect_now() {
 
 static void scan_btn_cb(lv_event_t *e) {
   cmd_scan = true;
+}
+
+/* The remembered networks, under the Connect button */
+static lv_obj_t *lbl_wifis;
+void wifi_ui_refresh() {
+  char list[MAX_WIFI * 36] = "";
+  LOCK();
+  for (auto &w : g.wifis) {
+    if (!w.ssid[0]) continue;
+    if (list[0]) strlcat(list, ", ", sizeof(list));
+    strlcat(list, w.ssid, sizeof(list));
+  }
+  UNLOCK();
+  if (list[0]) lv_label_set_text_fmt(lbl_wifis, "Remembered: %s", list);
+  else lv_label_set_text(lbl_wifis, "No networks remembered yet. One is remembered once it connects.");
+}
+
+/* Picking a remembered network fills in its password */
+void wifi_ui_selected() {
+  char ssid[33], pass[65];
+  lv_dropdown_get_selected_str(dd_ssid, ssid, sizeof(ssid));
+  if (wifi_saved_pass(ssid, pass, sizeof(pass))) (lv_textarea_set_text)(ta_pass, pass);
+}
+
+static void forget_btn_cb(lv_event_t *e) {
+  char ssid[33];
+  lv_dropdown_get_selected_str(dd_ssid, ssid, sizeof(ssid));
+  LOCK();
+  bool gone = wifi_forget(ssid);
+  UNLOCK();
+  if (gone) {
+    lv_label_set_text_fmt(lbl_wifi_status, "Left %s: no longer remembered", ssid);
+    (lv_textarea_set_text)(ta_pass, "");
+  } else {
+    lv_label_set_text(lbl_wifi_status, "Choose a remembered network to leave");
+  }
+  wifi_ui_refresh();
 }
 static void connect_btn_cb(lv_event_t *e) {
   connect_now();
@@ -436,10 +473,11 @@ static void update_lipo_label(bool read_now = true) {
     lv_label_set_text(lbl_lipo, "Onboard battery: none connected (running on external power)");
     return;
   }
+  int st = board_charger_stat();
   lv_label_set_text_fmt(lbl_lipo, "Onboard battery: %d%%  (%d.%02d V)%s\n%s", pct, (int)v, (int)(v * 100) % 100,
                         chg ? TR("  " LV_SYMBOL_CHARGE " charging") : "",
-                        sw6106_present() ? TR("SW6106 found: light-load shutdown disabled")
-                                         : TR("No SW6106 on this board"));
+                        st == 1 ? TR("Charger: charging") : st == 0 ? TR("Charger: not charging (full, or no USB power)")
+                                                                     : TR("Charger: no reading"));
 }
 
 static void lipo_refresh_cb(lv_event_t *e) {
@@ -451,7 +489,7 @@ static lv_obj_t *lbl_battmode, *sl_battpct;
 static void update_battmode_label() {
   lv_label_set_text_fmt(lbl_battmode,
                         feat_battmode
-                          ? "On battery: WiFi off, sensors read every 5 minutes, screen dimmed until touched.\nShuts down at %d%%."
+                          ? "On battery: WiFi off, sensors read every 6 minutes, screen dimmed until touched.\nShuts down at %d%%."
                           : TR("Battery mode off: the board keeps running normally until the cell is flat."),
                         batt_shutdown_pct);
 }
@@ -750,6 +788,7 @@ void build_settings_tab() {
   lv_obj_set_flex_grow(dd_ssid, 1);
   lv_dropdown_set_options(dd_ssid, g.ssid[0] ? g.ssid : NO_NET_TEXT);
   make_btn(row, LV_SYMBOL_REFRESH " Scan", scan_btn_cb);
+  lv_obj_add_event_cb(dd_ssid, [](lv_event_t *e) { wifi_ui_selected(); }, LV_EVENT_VALUE_CHANGED, NULL);
 
   ta_pass = make_ta(sec, "Password", connect_now);
   lv_textarea_set_password_mode(ta_pass, true);
@@ -758,10 +797,15 @@ void build_settings_tab() {
 
   row = make_row(sec, LV_FLEX_ALIGN_START);
   make_btn(row, LV_SYMBOL_OK " Connect", connect_btn_cb);
+  make_btn(row, LV_SYMBOL_CLOSE " Leave", forget_btn_cb);
   lbl_wifi_status = lv_label_create(row);
   lv_obj_set_flex_grow(lbl_wifi_status, 1);
   lv_label_set_long_mode(lbl_wifi_status, LV_LABEL_LONG_WRAP);
   lv_label_set_text(lbl_wifi_status, "");
+  lbl_wifis = make_grey_label(sec);
+  lv_obj_set_width(lbl_wifis, LV_PCT(100));
+  lv_label_set_long_mode(lbl_wifis, LV_LABEL_LONG_WRAP);
+  wifi_ui_refresh();
 
   /* ---- Web page ---- */
   sec = make_section(p_conn, LV_SYMBOL_EYE_OPEN "  Web page");

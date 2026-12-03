@@ -1,9 +1,11 @@
-<!-- esp32-S3-ws4-caravan v1.0 -->
+<!-- esp32-S3-ws4-caravan v1.1.0 -->
 # Translations
 
 The display texts are written in English in the code. Translations are gettext
 `.po` files, one per language, edited with [Poedit](https://poedit.net/) (free).
 They are compiled into the firmware: no SD card is involved.
+The same files translate the web page: its texts are the `T("...")` calls in
+`web_page.h`, which `tools/i18n.py` collects like the display's.
 
 | File | What it is |
 |---|---|

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.0
+// esp32-S3-ws4-caravan v1.1.0
 /* Two extras that use the TF card:
  *  - measurements as CSV (/data.csv), one line per interval, for graphing later
  *  - settings backup and restore (/settings.json), so a flash erase isn't fatal
@@ -178,6 +178,7 @@ bool settings_backup() {
   LOCK();
   doc["ssid"] = g.ssid;
   doc["pass"] = g.pass;
+  doc["wifis"] = to_hex((const uint8_t *)g.wifis, sizeof(g.wifis));  // the remembered networks
   doc["city"] = g.city;
   doc["place"] = g.place;
   doc["lat"] = g.lat;
@@ -228,6 +229,11 @@ bool settings_restore() {
 
   prefs.putString("ssid", (const char *)(doc["ssid"] | ""));
   prefs.putString("pass", (const char *)(doc["pass"] | ""));
+  {
+    static WifiCred wl[MAX_WIFI];
+    if (from_hex(doc["wifis"] | "", (uint8_t *)wl, sizeof(wl))) prefs.putBytes("wifis", wl, sizeof(wl));
+    else prefs.remove("wifis");  // an older backup: start again from its one network
+  }
   prefs.putString("city", (const char *)(doc["city"] | ""));
   prefs.putString("place", (const char *)(doc["place"] | ""));
   prefs.putFloat("lat", doc["lat"] | 0.0f);
