@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Warnings and alarms.
  * Every check runs once a second and produces at most one message. The most
  * important one is shown as a banner on the Home page and on the web page, and

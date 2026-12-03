@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Network task (core 0, never touches LVGL): WiFi, NTP, Open-Meteo weather.
    It also does all flash writes the UI asks for, so they happen in one place. */
 #include "app.h"
@@ -227,11 +227,12 @@ static bool do_weather() {
   lon = g.lon;
   UNLOCK();
 
-  char url[400];
+  char url[600];
   snprintf(url, sizeof(url),
            "http://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-           "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"
-           "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
+           "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m"
+           "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,"
+           "precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant"
            "&timezone=auto&forecast_days=4&wind_speed_unit=ms",
            lat, lon);
 
@@ -250,8 +251,13 @@ static bool do_weather() {
   w.humidity = cur["relative_humidity_2m"].as<int>();
   w.wind = cur["wind_speed_10m"].as<float>();
   w.code = cur["weather_code"].as<int>();
+  w.wind_dir = cur["wind_direction_10m"] | 0;
   w.today_max = d["temperature_2m_max"][0].as<float>();
   w.today_min = d["temperature_2m_min"][0].as<float>();
+  w.today_code = d["weather_code"][0] | w.code;
+  w.today_rain = d["precipitation_sum"][0] | 0.0f;
+  w.today_wind = d["wind_speed_10m_max"][0] | 0.0f;
+  w.today_wdir = d["wind_direction_10m_dominant"][0] | 0;
   {  // "2026-10-26T07:12", local time: kept as minutes after midnight
     int hh, mi;
     const char *sr = d["sunrise"][0] | "", *ss = d["sunset"][0] | "";
@@ -276,6 +282,9 @@ static bool do_weather() {
     w.fc_code[i] = d["weather_code"][i + 1].as<int>();
     w.fc_max[i] = d["temperature_2m_max"][i + 1].as<float>();
     w.fc_min[i] = d["temperature_2m_min"][i + 1].as<float>();
+    w.fc_rain[i] = d["precipitation_sum"][i + 1] | 0.0f;
+    w.fc_wind[i] = d["wind_speed_10m_max"][i + 1] | 0.0f;
+    w.fc_wdir[i] = d["wind_direction_10m_dominant"][i + 1] | 0;
   }
   w.fetched = time(nullptr);
   w.valid = true;

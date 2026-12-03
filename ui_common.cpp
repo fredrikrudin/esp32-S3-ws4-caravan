@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* UI core: tabview, on-screen keyboard, widget helpers, timers.
    All LVGL code runs in the Arduino loop task only. */
 #include "app.h"

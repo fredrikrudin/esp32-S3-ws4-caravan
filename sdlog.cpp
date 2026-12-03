@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Logging to the Serial Monitor, to a ring buffer in PSRAM (readable at /log in
    the browser) and, if switched on, to the TF card.
    The card uses SDMMC in 1-bit mode: GPIO2 clock, GPIO1 command, GPIO4 data,

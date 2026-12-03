@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 #pragma once
 /* The web page: one fixed HTML file that fetches /json every 30 seconds and draws
  * itself in the browser. The board only builds a few kB of JSON per update, and
@@ -53,8 +53,12 @@ svg.c24{height:170px}svg.sp{height:46px;margin:4px 0}
 .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:3px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.fc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.fc>div{background:var(--card2);border-radius:10px;padding:8px;text-align:center;font-size:13px}
+.fc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.fc>div{background:var(--card2);border-radius:10px;padding:8px 4px;text-align:center;font-size:13px}
+.fc svg{display:block;width:40px;margin:4px auto}
+.wnow{display:flex;align-items:center;gap:14px}
+.wnow>svg{flex:none;width:64px}
+.wdet{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}
 .seg{display:inline-flex;border-radius:9px;overflow:hidden;border:1px solid #2f6fb5}
 .seg button{font:inherit;font-size:14px;padding:7px 14px;border:0;background:#0e2233;color:var(--text);cursor:pointer}
 .seg button.act{background:#4a525c;color:#fff}.seg button.act[data-on="1"]{background:#2e9e4f}.seg button:disabled{opacity:.6;cursor:default}
@@ -95,6 +99,25 @@ main{transition:opacity .3s}
 "use strict";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+/* weather symbols, drawn from a few shapes: sun, moon, cloud, rain, snow, fog, thunder */
+const SUNC="#f5b32b";
+const sunS=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${SUNC}"/>`+[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4,c=Math.cos(a),n=Math.sin(a);return `<line x1="${x+c*(r+3)}" y1="${y+n*(r+3)}" x2="${x+c*(r+7)}" y2="${y+n*(r+7)}" stroke="${SUNC}" stroke-width="3" stroke-linecap="round"/>`}).join("");
+const moonS=(x,y,r)=>`<path d="M${x} ${y-r}A${r} ${r} 0 1 0 ${x} ${y+r}A${r*.7} ${r} 0 0 1 ${x} ${y-r}z" fill="#c8d2e0"/>`;
+const cloudS=c=>`<path d="M20 52h28a11 11 0 0 0 1-22a15 15 0 0 0-29-3a12 12 0 0 0 0 25z" fill="${c}"/>`;
+function wxIcon(c,day,sz){
+  let b;
+  const snow=(c>=71&&c<=77)||c==85||c==86;
+  if(c<=1)b=day?sunS(32,32,13):moonS(36,32,17);
+  else if(c==2)b=(day?sunS(22,22,9):moonS(24,22,14))+cloudS("#b0b8c0");
+  else if(c==45||c==48)b=[24,34,44,54].map((y,i)=>`<line x1="${10+i%2*6}" y1="${y}" x2="${54-i%2*6}" y2="${y}" stroke="#9aa3ad" stroke-width="4" stroke-linecap="round"/>`).join("");
+  else{
+    b=((c==80||c==81)&&day?sunS(20,20,8):"")+cloudS(c==3?"#b0b8c0":"#8d97a3");
+    if(snow)b+=[[24,59],[34,62],[44,59]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#e6f2ff"/>`).join("");
+    else if(c>=95)b+=`<polygon points="35,46 26,58 33,58 29,66 42,53 35,53 39,46" fill="#f39c12"/>`;
+    else if(c>=51)b+=[24,34,44].map(x=>`<line x1="${x}" y1="57" x2="${x-3}" y2="64" stroke="#38a9f5" stroke-width="3" stroke-linecap="round"/>`).join("");
+  }
+  return `<svg viewBox="0 0 64 66" width="${sz}" height="${sz}" aria-hidden="true">${b}</svg>`;
+}
 const num=(v,d=0)=>v==null||isNaN(v)?"--":(+v).toFixed(d);
 const card=(t,body,cls="")=>`<section class="card ${cls}"><h2>${t}</h2>${body}</section>`;
 const lvl=l=>l==2?"alm":l==1?"warn":"";
@@ -235,8 +258,9 @@ function render(d){
   /* weather */
   const w=d.weather||{};
   if(w.temperature!=null){
-    let b=`<div class="flex"><span><span class="big">${num(w.temperature,1)}°</span> <span class="sub">${esc(w.condition)}</span></span><span class="sub">${T("H %s° · L %s°",num(w.today_max),num(w.today_min))}</span></div><div class="sub" style="margin-top:6px">${T("Feels %s°",num(w.feels_like,1))} · ${T("humidity %s",num(w.humidity)+"%")} · ${T("wind %s m/s",num(w.wind,1))}</div>`;
-    if(w.forecast)b+=`<div class="fc">${w.forecast.map(f=>`<div><b>${esc(f.day)}</b><div class="sub">${esc(f.condition)}</div>${num(f.max)}° / ${num(f.min)}°</div>`).join("")}</div>`;
+    let b=`<div class="wnow">${wxIcon(w.code,w.is_day!==false,64)}<span class="big">${num(w.temperature,1)}°</span><div><div>${esc(w.condition)}</div><div class="sub">${T("H %s° · L %s°",num(w.today_max),num(w.today_min))}</div><div class="sub">${T("Feels %s°",num(w.feels_like,1))}</div></div></div>`;
+    b+=`<div class="sub wdet"><span>${T("wind %s m/s",num(w.wind,1))} ${esc(w.wind_dir||"")}</span><span>${T("humidity %s",num(w.humidity)+"%")}</span>${w.sunrise?`<span>☀ ↑${esc(w.sunrise)} ↓${esc(w.sunset)}</span>`:""}</div>`;
+    if(w.forecast)b+=`<div class="fc">${w.forecast.map(f=>`<div title="${esc(f.condition)}"><b>${esc(f.day)}</b>${wxIcon(f.code,true,40)}<div><b>${num(f.max)}°</b> <span class="sub">${num(f.min)}°</span></div><div class="sub"${f.rain>=.05?' style="color:var(--blue)"':""}>${num(f.rain,f.rain>=.05&&f.rain<10?1:0)} mm</div><div class="sub">${num(f.wind)} m/s ${esc(f.wind_dir||"")}</div></div>`).join("")}</div>`;
     c.push(card(T("Weather"),b));
   }else c.push(card(T("Weather"),`<div class="empty">${d.has_location===false?T("No location set"):T("Loading weather…")}</div>`));
 

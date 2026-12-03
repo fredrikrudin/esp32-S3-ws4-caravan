@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Shared state, settings loading and small helpers */
 #include "app.h"
 
@@ -253,4 +253,32 @@ bool wifi_saved_pass(const char *ssid, char *pass, size_t n) {
     }
   UNLOCK();
   return found;
+}
+
+/* wind direction as a compass point, translated ("SW" is "SV" in Swedish). The eight
+   points are one text, so a translator sees them together (and single letters are
+   translated too); the language only changes with a restart, so they are split once. */
+const char *wind_compass(int deg) {
+  static char pts[8][6];
+  static bool split = false;
+  if (!split) {
+    char all[48];
+    strlcpy(all, tr("N NE E SE S SW W NW"), sizeof(all));
+    char *save = nullptr, *t = strtok_r(all, " ", &save);
+    for (int i = 0; i < 8; i++, t = t ? strtok_r(nullptr, " ", &save) : nullptr)
+      strlcpy(pts[i], t ? t : "?", sizeof(pts[i]));
+    split = true;
+  }
+  return pts[((deg % 360 + 360) % 360 * 2 + 45) / 90 % 8];
+}
+
+/* between today's sunrise and sunset (local time), for the day or night symbol */
+bool wx_daytime(const Weather &w) {
+  time_t t = time(nullptr);
+  if (t < 1700000000) return true;  // no clock yet
+  LOCK();
+  int32_t off = g.utc_offset;
+  UNLOCK();
+  int m = (int)(((t + off) % 86400) / 60);
+  return m >= w.sunrise_min && m < w.sunset_min;
 }

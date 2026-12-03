@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Screen saver: dim clock + battery state of charge, lower backlight,
    after SAVER_TIMEOUT_MS without touch.
    It is a separate LVGL screen, so the main UI isn't redrawn while it shows. */
@@ -9,7 +9,16 @@
 #define SAVER_LOW_SOC 20          // below this % the bar turns red
 
 static lv_obj_t *main_scr, *saver_scr, *saver_box, *saver_clock, *saver_date;
-static lv_obj_t *soc_row, *soc_bar, *soc_label;
+static lv_obj_t *soc_row, *soc_bar, *soc_label, *src_label;
+
+/* what powers the board, under the SOC bar: "12V" or the LiPo's charge, dimmed */
+static void saver_update_source() {
+  char b[24];
+  bool low;
+  bool lipo = power_source_text(b, sizeof(b), &low);
+  if (strcmp(lv_label_get_text(src_label), b)) (lv_label_set_text)(src_label, b);  // a symbol and a number: not translated
+  lv_obj_set_style_text_color(src_label, lv_color_hex(!lipo ? SAVER_COLOR : low ? SAVER_LOW_COLOR : 0x7A4A10), 0);
+}
 
 /* SOC from the first battery monitor with fresh data. Returns false if none.
    charging: current flowing into the battery */
@@ -105,6 +114,11 @@ void build_saver() {
   soc_label = lv_label_create(soc_row);
   lv_obj_set_style_text_font(soc_label, FONT_BIG, 0);
   lv_label_set_text(soc_label, "");
+
+  /* what powers the board: external power or the LiPo */
+  src_label = lv_label_create(saver_box);
+  lv_obj_set_style_pad_top(src_label, 16, 0);
+  (lv_label_set_text)(src_label, "");
 }
 
 /* Shows the screen saver at once instead of after 30 s (entering battery mode) */
@@ -115,6 +129,7 @@ void saver_show_now() {
   }
   kb_hide();
   saver_update_soc();
+  saver_update_source();
   lv_scr_load(saver_scr);
   set_backlight(bl_saver);
   power_set_saving(true);
@@ -141,6 +156,7 @@ void saver_timer_cb(lv_timer_t *t) {
   }
 
   saver_update_soc();
+  saver_update_source();
 
   char tb[16], db[64];
   format_local_time(tb, db);

@@ -1,7 +1,7 @@
-<!-- esp32-S3-ws4-caravan v1.1.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.0 -->
 # esp32-S3-ws4-caravan
 
-**Version 1.1.0** - the power button, the charger's status line and a safer battery mode. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.2.0** - a new Weather tab with symbols, and a power symbol on the start page. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 [![CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](LICENSE.md) Free for non-commercial use - see [License](#license). Written with the help of Claude (Anthropic's AI).
 
@@ -9,6 +9,16 @@ See **[BOARD_NOTES.md](BOARD_NOTES.md)** for hard-won notes about this board: SD
 
 
 Caravan display for the **Waveshare ESP32-S3-Touch-LCD-4 (V4)**, the 480×480 touch board with the CH32V003 IO expander. Built with Arduino and LVGL 8.
+
+## What's new in 1.2
+
+- **Weather tab**: instead of the clock, a large weather symbol with the description beside it
+  (sun or moon by today's sunrise and sunset), wind with its direction, humidity, sunrise and
+  sunset, and four day cards: today and three days ahead, each with a symbol, high and low, rain
+  and the strongest wind. The web page shows the same.
+- **Power symbol** on the start page, next to the WiFi signal, and on the screen saver:
+  a flash and "12V" on external power, a battery and its charge in orange while running on
+  the board's own LiPo (red below 20 %). The text is `EXT_POWER_TEXT` in `app.h`.
 
 ## What's new in 1.1
 
@@ -24,11 +34,11 @@ Caravan display for the **Waveshare ESP32-S3-Touch-LCD-4 (V4)**, the 480×480 to
 | | |
 |---|---|
 | ![Home](screen-home.png) | ![Power](screen-power.png) |
-| **Home** – clock between battery and solar gauges, ten-minute graphs under each, the RuuviTags below (temperature over name), weather symbol and outside temperature top left, WiFi signal top right | **Power** – the battery in the middle, chargers left, AC side right, DC loads below; each connection lights up in its own colour while energy flows |
+| **Home** – clock between battery and solar gauges, ten-minute graphs under each, the RuuviTags below (temperature over name), weather symbol and outside temperature top left, power and WiFi signal top right | **Power** – the battery in the middle, chargers left, AC side right, DC loads below; each connection lights up in its own colour while energy flows |
 | ![Alarm](screen-alarm.png) | ![History](screen-history.png) |
 | **Warnings and alarms** – a banner on Home, orange for warnings and red for alarms | **History** – solar and consumption per hour or per day, reached by tapping a Power tile |
 | ![Ruuvi](screen-ruuvi.png) | ![Weather](screen-weather.png) |
-| **Temp** – each RuuviTag with its reading and the last 7 days: daily low in blue, high in orange | **Weather** – now, today's high and low, and three days ahead; updated hourly, or now with Refresh |
+| **Temp** – each RuuviTag with its reading and the last 7 days: daily low in blue, high in orange | **Weather** – a large symbol for now, wind, humidity, sunrise and sunset, and cards for today and three days ahead with rain and wind |
 | ![Relays](screen-relays.png) | ![Shelly](screen-shelly.png) |
 | **Relays** – one Off/On control per relay, in the Victron switch-pane style | **Shelly** – plugs and switches over WiFi or Bluetooth, with power and the reason when something fails |
 | ![Settings: Connect](screen-settings.png) | ![Settings: Sensors](screen-settings-sensors.png) |
@@ -45,10 +55,10 @@ Caravan display for the **Waveshare ESP32-S3-Touch-LCD-4 (V4)**, the 480×480 to
 
 | Tab | What it shows |
 |---|---|
-| **⌂ Start** | Large clock and date between two gradient gauges: battery on the left with Time To Go, solar on the right. Ten-minute graphs under each, then up to three RuuviTags along the bottom, each with its temperature over its name. Top left a weather symbol (sun, moon, clouds, rain, snow, fog, thunder; day or night by today's sunrise and sunset) with the outside temperature, opposite the WiFi signal. A warning banner appears across the top when something needs attention |
+| **⌂ Start** | Large clock and date between two gradient gauges: battery on the left with Time To Go, solar on the right. Ten-minute graphs under each, then up to three RuuviTags along the bottom, each with its temperature over its name. Top left a weather symbol (sun, moon, clouds, rain, snow, fog, thunder; day or night by today's sunrise and sunset) with the outside temperature, opposite the WiFi signal. Beside the WiFi signal, what powers the board: "12V" or the LiPo's charge. A warning banner appears across the top when something needs attention |
 | **Power** | The battery in the middle, chargers on the left, the AC side on the right, DC loads below. Each connection lights up in its device's colour while energy flows, and the solar, battery and loads tiles carry a ten-minute graph. Tap any tile, or the **History** button top right, for the history: solar and consumption per hour over 24 hours, or per day over 7 days |
 | **Temp** | Up to 3 named RuuviTags: temperature, humidity, pressure, tag battery and signal, and a chart of the last 7 days per tag: each day's low (blue) and high (orange), in the colours of Victron VRM. The 7-day high and low sit under the reading. The history is kept in flash, so it survives a restart |
-| **Weather** | Current conditions, high and low, feels-like, humidity, wind and a 3-day forecast (Open-Meteo). Fetched every hour while the screen is awake, never while the screen saver is on (it catches up as soon as the screen wakes), and at once with the **Refresh** button. A failed fetch is tried again after a minute |
+| **Weather** | The weather now with a large symbol (sun or moon by today's sunrise and sunset) and its description, high and low, feels-like, wind and its direction, humidity, sunrise and sunset. Below, cards for today and three days ahead: symbol, high and low, rain in mm and the strongest wind (Open-Meteo). Fetched every hour while the screen is awake, never while the screen saver is on (it catches up as soon as the screen wakes), and at once with the **Refresh** button. A failed fetch is tried again after a minute |
 | **Shelly** | Up to 4 plugs or switches, each over **WiFi** (local HTTP RPC) or **Bluetooth** (BLE RPC): power, on/off, and the reason when something fails. Hidden until a device is added |
 | **Relays** | Up to 8 relays on a PCF8574, each an Off \| On control in the Victron switch-pane style. Hidden until a board answers |
 | **⚙ Settings** | Four sub-tabs: Connect, Sensors, Control, Device |
@@ -152,10 +162,10 @@ board has power. The firmware can't switch it off.
 
 The version is `FW_VERSION` in `app.h`. It is shown under Settings → Device → About, on the
 web page and in the first log line, and every file carries it on its first line as a comment
-(`// esp32-S3-ws4-caravan v1.1.0`). To change it everywhere at once:
+(`// esp32-S3-ws4-caravan v1.2.0`). To change it everywhere at once:
 
 ```
-python3 tools/set_version.py 1.1.1
+python3 tools/set_version.py 1.2.1
 ```
 
 Versions are numbered **1.MINOR.PATCH**: fixes raise the last number (1.0.1, 1.0.2 ...),
@@ -221,7 +231,7 @@ Everything is in one flat folder. `app.h` holds the shared configuration, data t
 | `ui_victron_settings.cpp` | Victron device settings |
 | `ui_saver.cpp` | Screen saver |
 | `font_clock_96.c` | 96 px clock font for the screen saver (digits, `:` and `-`) |
-| `font_weather.c` | The start page's weather symbols, 24 px, from Font Awesome Free (`tools/gen_font_weather.py`) |
+| `font_weather.c` | Weather symbols in 24, 40 and 64 px (start page and Weather tab), from Font Awesome Free (`tools/gen_font_weather.py`) |
 | `lang.cpp` | Language: looks texts up in the built-in translations, swaps in the Latin-1 fonts |
 | `lang_tables.h` | The built-in translations, generated from `lang/*.po` by `tools/i18n.py` |
 | `font_latin1.c` | The Latin-1 letters (å ä ö é ü ...) missing from LVGL's built-in fonts, used when translated |
