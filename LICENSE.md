@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.1.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.0 -->
 # License
 
 Copyright (c) 2026 Fredrik Rudin

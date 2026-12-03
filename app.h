@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 #pragma once
 /*
  * esp32-S3-ws4-caravan - shared declarations
@@ -93,7 +93,7 @@ LV_FONT_DECLARE(font_clock_96)
 /* Firmware version. Bump the minor number when something user-visible changes,
    the major when the settings format does. Shown in Settings -> About, on the
    web page and in the first log line. */
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 
 #define MDNS_NAME "caravan"         // web page at http://caravan.local/
 #define DEFAULT_WEB_NAME "Caravan"  // title of the web page until renamed in Settings
@@ -142,11 +142,14 @@ struct Weather {
   bool valid = false;
   float temp = 0, feels = 0, wind = 0;
   int humidity = 0, code = 0;
+  int wind_dir = 0;  // degrees, where the wind comes from
   float today_max = 0, today_min = 0;
+  int today_code = 0, today_wdir = 0;        // today as a whole (the Weather tab's first card)
+  float today_rain = 0, today_wind = 0;      // mm, m/s (the day's strongest)
   int sunrise_min = 6 * 60, sunset_min = 20 * 60;  // today, minutes after local midnight
   char fc_day[3][8] = {};
-  int fc_code[3] = {};
-  float fc_max[3] = {}, fc_min[3] = {};
+  int fc_code[3] = {}, fc_wdir[3] = {};
+  float fc_max[3] = {}, fc_min[3] = {}, fc_rain[3] = {}, fc_wind[3] = {};
   time_t fetched = 0;
 };
 
@@ -437,7 +440,13 @@ void set_loc_status(const char *fmt, ...);
 void mac_short(const char *addr, char *out);  // "AA:BB:CC:DD:EE:FF" -> "EEFF"
 const char *wmo_text(int code);               // weather code -> text
 /* Weather symbols (font_weather.c, Font Awesome Free): one glyph each, in their own font */
-LV_FONT_DECLARE(font_weather_24)
+LV_FONT_DECLARE(font_weather_24)  // also has WX_WIND and WX_DROP
+LV_FONT_DECLARE(font_weather_40)
+LV_FONT_DECLARE(font_weather_64)
+#define WX_WIND "\uF72E"  // in font_weather_24 only
+#define WX_DROP "\uF043"
+#define WX_SUN "\uF185"
+const char *wind_compass(int deg);  // "N", "NE" ... translated
 const char *wx_symbol(int code, bool day, uint32_t *color);  // weather code -> symbol and its colour
 bool wx_daytime(const Weather &w);                          // between today's sunrise and sunset
 String url_encode(const char *s);
@@ -488,6 +497,7 @@ const char *vic_status(const VicData &d, uint8_t type, uint32_t now);
 /* ble.cpp */
 void ble_start();
 void ble_scan_service();          // call from loop()
+#define EXT_POWER_TEXT "12V"  // shown on the start page and screen saver while on external power
 #define WIFI_COUNTRY "SE"  // WiFi channels 1-13 (any EU code gives the same channels)
 #define BATT_SCAN_S SCAN_MAX_S  // on the LiPo: one Bluetooth scan every 6 minutes, the longest
 void ble_pause_scan(bool pause);  // stop scanning while connecting to a device
@@ -534,6 +544,7 @@ extern volatile bool screen_asleep;  // the screen saver is on (set whether or n
 void perf_service();            // call from loop()
 void power_battery_service();   // call from loop(): watches the onboard cell
 bool power_on_battery();        // true while running on the LiPo
+bool power_source_text(char *buf, size_t n, bool *low);  // "12V" or the LiPo's charge, for the start page and screen saver
 void battery_monitor();         // call from loop(): one status line every 5 s
 
 /* alarms.cpp */

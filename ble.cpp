@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* BLE scanning (NimBLE-Arduino 2.x). Every advertisement is offered to the
    RuuviTag and Victron decoders (which ignore data that isn't theirs), and
    named devices are listed for the Battery tab. */

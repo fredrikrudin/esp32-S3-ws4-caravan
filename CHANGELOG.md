@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.1.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.0 -->
 # Changelog
 
 The version is set by `FW_VERSION` in `app.h` and shown in Settings → Device → About,
@@ -8,6 +8,25 @@ gets an entry, newest first.
 
 Versions are numbered **1.MINOR.PATCH**: fixes raise the last number (1.0.1, 1.0.2 ...),
 new features raise the middle one and reset the last (1.1.0, 1.2.0 ...).
+
+## 1.2.0 — 2026-12-03
+
+- **Weather tab without the clock**: the time and date are gone (the start page and the screen
+  saver have them). In their place a 64 px weather symbol in its own colour, sun or moon by
+  today's sunrise and sunset, with the description, high and low and feels-like beside it; a
+  row with wind and its direction (N, NE ... in Swedish N, NO ...), humidity, and sunrise and
+  sunset; and four day cards (today and three days ahead) with a 40 px symbol, high and low,
+  rain in mm (blue when there is some) and the day's strongest wind.
+- The weather request also asks Open-Meteo for the wind direction, each day's rain, strongest
+  wind and its main direction. `/json` gains `code`, `is_day`, `wind_dir`, `sunrise`, `sunset`,
+  and each forecast day `code`, `rain`, `wind`, `wind_dir`; the forecast now starts with today.
+- **Web page**: the weather card shows the same symbols (drawn as small SVGs), the same row
+  and the four day cards.
+- **Power symbol** next to the WiFi signal on the start page and under the SOC bar on the
+  screen saver: a flash and "12V" (`EXT_POWER_TEXT` in `app.h`) on external power, a battery
+  and its charge in orange while on the LiPo, red below 20 %.
+- `font_weather.c` now holds the symbols in 24, 40 and 64 px (`tools/gen_font_weather.py`).
+- The screenshot tool has a `lipo` mode: the start page and screen saver as on the battery.
 
 ## 1.1.0 — 2026-12-03
 

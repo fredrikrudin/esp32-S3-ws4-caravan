@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Power saving and a periodic performance log.
  *
  * Power saving while the screen saver shows: the backlight is dimmed (ui_saver.cpp),
@@ -122,6 +122,26 @@ static lv_obj_t *batt_banner = nullptr, *batt_banner_lbl = nullptr;
 
 bool power_on_battery() {
   return on_battery;
+}
+
+/* What powers the board, for the start page and the screen saver: a flash and
+   EXT_POWER_TEXT ("12V") on external power, a battery symbol and the charge on the
+   LiPo. Returns true while on the LiPo; *low is set below 20 %. */
+static int last_pct = -1;  // the LiPo's charge at the last reading (every 10 s)
+
+bool power_source_text(char *buf, size_t n, bool *low) {
+  if (low) *low = false;
+  if (!on_battery) {
+    snprintf(buf, n, LV_SYMBOL_CHARGE " " EXT_POWER_TEXT);
+    return false;
+  }
+  int pct = last_pct;
+  const char *sym = pct >= 80 ? LV_SYMBOL_BATTERY_FULL : pct >= 55 ? LV_SYMBOL_BATTERY_3
+                  : pct >= 30 ? LV_SYMBOL_BATTERY_2 : pct >= 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
+  if (pct < 0) snprintf(buf, n, "%s", LV_SYMBOL_BATTERY_2);
+  else snprintf(buf, n, "%s %d%%", sym, pct);
+  if (low) *low = pct >= 0 && pct < 20;
+  return true;
 }
 
 static void make_banner() {
@@ -254,6 +274,7 @@ void power_battery_service() {
     log_fault("Power: ignoring a battery reading of %.2f V", v);
     return;
   }
+  last_pct = pct;  // for power_source_text()
 
   static float avg = 0;
   avg = avg ? avg * 0.6f + v * 0.4f : v;

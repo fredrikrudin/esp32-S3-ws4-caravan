@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Settings tab: WiFi, web page password, weather location, RuuviTags, display, sensor scan interval.
    The Victron, relay board and I2C sections live in their own files. */
 #include "app.h"

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Web server (port 80).
  *   /        The page: a fixed HTML file (web_page.h) that loads /json every 30 s and
  *            draws itself in the browser, adapting to phone, tablet or PC.
@@ -440,14 +440,26 @@ static void json_weather(String &s) {
     num_json(s, "today_max", wx.today_max, 0);
     s += ',';
     num_json(s, "today_min", wx.today_min, 0);
+    /* for the symbols: the WMO weather code, day or night, wind direction, sun times */
+    add(s, ",\"code\":%d,\"is_day\":%s,\"wind_dir\":\"%s\",\"sunrise\":\"%02d:%02d\",\"sunset\":\"%02d:%02d\"",
+        wx.code, wx_daytime(wx) ? "true" : "false", wind_compass(wx.wind_dir),
+        wx.sunrise_min / 60, wx.sunrise_min % 60, wx.sunset_min / 60, wx.sunset_min % 60);
+    /* today and three days ahead, as the Weather tab's cards */
     s += ",\"forecast\":[";
-    for (int i = 0; i < 3; i++) {
-      if (i) s += ',';
-      add(s, "{\"day\":\"%s\",\"condition\":\"%s\",", tr(wx.fc_day[i]), tr(wmo_text(wx.fc_code[i])));
-      num_json(s, "max", wx.fc_max[i], 0);
+    for (int i = -1; i < 3; i++) {
+      bool today = i < 0;
+      int code = today ? wx.today_code : wx.fc_code[i];
+      if (!today) s += ',';
+      add(s, "{\"day\":\"%s\",\"today\":%s,\"code\":%d,\"condition\":\"%s\",", today ? tr("Today") : tr(wx.fc_day[i]),
+          today ? "true" : "false", code, tr(wmo_text(code)));
+      num_json(s, "max", today ? wx.today_max : wx.fc_max[i], 0);
       s += ',';
-      num_json(s, "min", wx.fc_min[i], 0);
-      s += '}';
+      num_json(s, "min", today ? wx.today_min : wx.fc_min[i], 0);
+      s += ',';
+      num_json(s, "rain", today ? wx.today_rain : wx.fc_rain[i], 1);
+      s += ',';
+      num_json(s, "wind", today ? wx.today_wind : wx.fc_wind[i], 0);
+      add(s, ",\"wind_dir\":\"%s\"}", wind_compass(today ? wx.today_wdir : wx.fc_wdir[i]));
     }
     s += ']';
   }

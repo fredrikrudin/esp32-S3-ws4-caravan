@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.1.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.0 -->
 # Board notes: Waveshare ESP32-S3-Touch-LCD-4 (V4)
 
 Things that cost time to find out, so the next project doesn't have to.

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Web page preview: the real web server code with example data, on a PC.
    Open http://localhost:8080/ in a browser. */
 #include "app.h"
@@ -110,6 +110,11 @@ static void example_data(bool alarm) {
   const char *days[] = { "Fri", "Sat", "Sun" };
   int codes[] = { 61, 3, 0 };
   for (int i = 0; i < 3; i++) { strcpy(w.fc_day[i], days[i]); w.fc_code[i] = codes[i]; w.fc_max[i] = 14 - i; w.fc_min[i] = 6 - i; }
+  w.wind_dir = 225; w.today_code = 2; w.today_rain = 0; w.today_wind = 6; w.today_wdir = 225;
+  w.sunrise_min = 8 * 60 + 50; w.sunset_min = 14 * 60 + 39;
+  const float rain[] = { 3.4f, 0.3f, 0 }, wind[] = { 7, 5, 3 };
+  const int wdir[] = { 200, 270, 315 };
+  for (int i = 0; i < 3; i++) { w.fc_rain[i] = rain[i]; w.fc_wind[i] = wind[i]; w.fc_wdir[i] = wdir[i]; }
   g.weather_changed = true;
   /* Victron */
   struct { uint8_t type; const char *name; } dev[] = { { VIC_SOLAR, "SmartSolar 100/30" }, { VIC_BATTMON, "SmartShunt" },

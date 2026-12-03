@@ -1,4 +1,4 @@
-# esp32-S3-ws4-caravan v1.1.0
+# esp32-S3-ws4-caravan v1.2.0
 """Finds string-literal groups in C++ sources and the call each one is an argument of.
 A group is adjacent string literals and macro names (LV_SYMBOL_OK "  Text" DEG ...).
 

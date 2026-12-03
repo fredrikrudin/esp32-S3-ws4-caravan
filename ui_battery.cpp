@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Battery tab: BMS values and diagnostics.
    The battery itself is chosen under Settings -> Battery. */
 #include "app.h"

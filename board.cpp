@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Board hardware: IO expander, touch, RGB display, LVGL driver setup, backlight */
 #include "app.h"
 #include <type_traits>

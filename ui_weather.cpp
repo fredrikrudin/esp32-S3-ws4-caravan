@@ -1,59 +1,108 @@
-// esp32-S3-ws4-caravan v1.1.0
-/* Weather tab: NTP clock, current weather, 3-day forecast.
+// esp32-S3-ws4-caravan v1.2.0
+/* Weather tab: the weather now with a large symbol and its description, then four
+   day cards (today and three days ahead) with a symbol, high and low, rain and wind.
    Also moves WiFi/weather results from the network task into the UI. */
 #include "app.h"
 
-static lv_obj_t *lbl_clock, *lbl_date, *lbl_place, *lbl_temp, *lbl_cond, *lbl_details, *lbl_updated;
-static lv_obj_t *fc_day[3], *fc_cond[3], *fc_temp[3];
+#define WX_DIM 0x9E9E9E   // secondary text
+#define WX_RAIN 0x5DADE2  // rain amount, when there is some
+
+static lv_obj_t *lbl_place, *now_icon, *lbl_temp, *lbl_cond, *lbl_hilo, *lbl_feels;
+static lv_obj_t *lbl_wind, *lbl_hum, *lbl_sun, *lbl_updated;
+static lv_obj_t *fc_day[4], *fc_icon[4], *fc_temp[4], *fc_rain[4], *fc_wind[4];
+static Weather shown;  // what is on the tab, for the day/night symbol
+
+/* a weather symbol label in one of the symbol fonts; set with set_icon() */
+static lv_obj_t *make_icon(lv_obj_t *parent, const lv_font_t *font) {
+  lv_obj_t *l = lv_label_create(parent);
+  lv_obj_set_style_text_font(l, font, 0);
+  (lv_label_set_text)(l, "");  // a symbol: never translated
+  return l;
+}
+
+static void set_icon(lv_obj_t *l, int code, bool day) {
+  uint32_t col;
+  const char *sym = wx_symbol(code, day, &col);
+  if (strcmp(lv_label_get_text(l), sym)) (lv_label_set_text)(l, sym);
+  lv_obj_set_style_text_color(l, lv_color_hex(col), 0);
+}
+
+/* a small symbol (wind, raindrop, sun) followed by its text, in a row */
+static lv_obj_t *make_item(lv_obj_t *parent, const char *sym, uint32_t col) {
+  lv_obj_t *row = make_row(parent, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_width(row, LV_SIZE_CONTENT);
+  lv_obj_set_style_pad_column(row, 6, 0);
+  lv_obj_t *ic = lv_label_create(row);
+  lv_obj_set_style_text_font(ic, &font_weather_24, 0);
+  lv_obj_set_style_text_color(ic, lv_color_hex(col), 0);
+  (lv_label_set_text)(ic, sym);
+  lv_obj_t *l = lv_label_create(row);
+  (lv_label_set_text)(l, "");
+  return l;
+}
+
+static lv_obj_t *small_label(lv_obj_t *parent, uint32_t col) {
+  lv_obj_t *l = lv_label_create(parent);
+  lv_obj_set_style_text_color(l, lv_color_hex(col), 0);
+  (lv_label_set_text)(l, "");
+  return l;
+}
 
 void build_weather_tab() {
   lv_obj_set_flex_flow(tab_weather, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(tab_weather, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(tab_weather, 6, 0);
-
-  lbl_clock = lv_label_create(tab_weather);
-  lv_obj_set_style_text_font(lbl_clock, FONT_CLOCK, 0);
-  lv_label_set_text(lbl_clock, "--:--");
-
-  lbl_date = lv_label_create(tab_weather);
-  lv_label_set_text(lbl_date, "");
+  lv_obj_set_style_pad_row(tab_weather, 8, 0);
+  lv_obj_set_style_pad_hor(tab_weather, 8, 0);
 
   lbl_place = make_grey_label(tab_weather);
   lv_label_set_text(lbl_place, g.has_loc ? g.place : "No location set");
 
+  /* now: symbol, temperature, and the legend beside them */
   lv_obj_t *row = make_row(tab_weather, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_column(row, 20, 0);
-  lv_obj_set_style_pad_top(row, 10, 0);
+  lv_obj_set_style_pad_column(row, 16, 0);
+  now_icon = make_icon(row, &font_weather_64);
   lbl_temp = lv_label_create(row);
   lv_obj_set_style_text_font(lbl_temp, FONT_BIG, 0);
   lv_label_set_text(lbl_temp, "--");
-  lbl_cond = lv_label_create(row);
+  lv_obj_t *leg = lv_obj_create(row);
+  lv_obj_remove_style_all(leg);
+  lv_obj_set_size(leg, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(leg, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(leg, 2, 0);
+  lv_obj_clear_flag(leg, LV_OBJ_FLAG_CLICKABLE);
+  lbl_cond = lv_label_create(leg);
   lv_label_set_text(lbl_cond, g.has_loc ? "Loading weather..." : "Set a location\nin Settings");
+  lbl_hilo = small_label(leg, WX_DIM);
+  lbl_feels = small_label(leg, WX_DIM);
 
-  lbl_details = lv_label_create(tab_weather);
-  lv_label_set_text(lbl_details, "");
-
+  /* wind, humidity, sunrise and sunset */
   row = make_row(tab_weather, LV_FLEX_ALIGN_SPACE_EVENLY);
-  lv_obj_set_style_pad_top(row, 10, 0);
-  for (int i = 0; i < 3; i++) {
+  lbl_wind = make_item(row, WX_WIND, 0xB0B8C0);
+  lbl_hum = make_item(row, WX_DROP, WX_RAIN);
+  lbl_sun = make_item(row, WX_SUN, 0xF5B32B);
+
+  /* today and three days ahead */
+  row = make_row(tab_weather, LV_FLEX_ALIGN_SPACE_BETWEEN);
+  lv_obj_set_style_pad_column(row, 6, 0);
+  lv_obj_set_style_pad_top(row, 4, 0);
+  for (int i = 0; i < 4; i++) {
     lv_obj_t *card = lv_obj_create(row);
     lv_obj_set_flex_grow(card, 1);
     lv_obj_set_height(card, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_all(card, 8, 0);
-    lv_obj_set_style_pad_row(card, 4, 0);
+    lv_obj_set_style_pad_all(card, 6, 0);
+    lv_obj_set_style_pad_row(card, 3, 0);
     lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
 
     fc_day[i] = lv_label_create(card);
-    lv_label_set_text(fc_day[i], "-");
-    fc_cond[i] = lv_label_create(card);
-    lv_obj_set_width(fc_cond[i], LV_PCT(100));
-    lv_obj_set_style_text_align(fc_cond[i], LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(fc_cond[i], LV_LABEL_LONG_WRAP);
-    lv_label_set_text(fc_cond[i], "");
+    lv_label_set_text(fc_day[i], i ? "-" : "Today");
+    fc_icon[i] = make_icon(card, &font_weather_40);
     fc_temp[i] = lv_label_create(card);
-    lv_label_set_text(fc_temp[i], "");
+    lv_obj_set_style_text_font(fc_temp[i], ui_font(&lv_font_montserrat_20), 0);
+    (lv_label_set_text)(fc_temp[i], "");
+    fc_rain[i] = small_label(card, WX_DIM);
+    fc_wind[i] = small_label(card, WX_DIM);
   }
 
   /* when it was fetched, and a button to fetch it now */
@@ -68,24 +117,46 @@ void build_weather_tab() {
   lv_obj_set_height(btn, 36);
 }
 
+/* one day card: high (white) and low (grey) in one line, rain in blue when there is some */
+static void show_day(int i, int code, float hi, float lo, float rain, float wind, int wdir) {
+  char b[48];
+  set_icon(fc_icon[i], code, true);
+  snprintf(b, sizeof(b), "%.0f" DEG " #9E9E9E %.0f" DEG "#", hi, lo);
+  lv_label_set_recolor(fc_temp[i], true);
+  if (strcmp(lv_label_get_text(fc_temp[i]), b)) (lv_label_set_text)(fc_temp[i], b);
+  snprintf(b, sizeof(b), rain >= 0.05f && rain < 10 ? "%.1f mm" : "%.0f mm", rain);
+  if (strcmp(lv_label_get_text(fc_rain[i]), b)) (lv_label_set_text)(fc_rain[i], b);
+  lv_obj_set_style_text_color(fc_rain[i], lv_color_hex(rain >= 0.05f ? WX_RAIN : WX_DIM), 0);
+  snprintf(b, sizeof(b), "%.0f m/s %s", wind, wind_compass(wdir));
+  if (strcmp(lv_label_get_text(fc_wind[i]), b)) (lv_label_set_text)(fc_wind[i], b);
+}
+
 static void show_weather(const Weather &w) {
   if (!w.valid) return;
+  shown = w;
   char b[128];
 
+  set_icon(now_icon, w.code, wx_daytime(w));
   snprintf(b, sizeof(b), "%.1f" DEG "C", w.temp);
   lv_label_set_text(lbl_temp, b);
+  lv_label_set_text(lbl_cond, wmo_text(w.code));
+  snprintf(b, sizeof(b), TR("H %.0f" DEG "  L %.0f" DEG), w.today_max, w.today_min);
+  lv_label_set_text(lbl_hilo, b);
+  snprintf(b, sizeof(b), TR("Feels %.1f" DEG), w.feels);
+  lv_label_set_text(lbl_feels, b);
 
-  snprintf(b, sizeof(b), TR("%s\nH %.0f" DEG "  L %.0f" DEG), TR(wmo_text(w.code)), w.today_max, w.today_min);
-  lv_label_set_text(lbl_cond, b);
+  snprintf(b, sizeof(b), "%.1f m/s %s", w.wind, wind_compass(w.wind_dir));
+  (lv_label_set_text)(lbl_wind, b);
+  snprintf(b, sizeof(b), "%d%%", w.humidity);
+  (lv_label_set_text)(lbl_hum, b);
+  snprintf(b, sizeof(b), LV_SYMBOL_UP " %02d:%02d  " LV_SYMBOL_DOWN " %02d:%02d", w.sunrise_min / 60, w.sunrise_min % 60,
+           w.sunset_min / 60, w.sunset_min % 60);
+  (lv_label_set_text)(lbl_sun, b);
 
-  snprintf(b, sizeof(b), TR("Feels %.1f" DEG "   Humidity %d%%   Wind %.1f m/s"), w.feels, w.humidity, w.wind);
-  lv_label_set_text(lbl_details, b);
-
+  show_day(0, w.today_code, w.today_max, w.today_min, w.today_rain, w.today_wind, w.today_wdir);
   for (int i = 0; i < 3; i++) {
-    lv_label_set_text(fc_day[i], w.fc_day[i]);
-    lv_label_set_text(fc_cond[i], wmo_text(w.fc_code[i]));
-    snprintf(b, sizeof(b), "%.0f" DEG " / %.0f" DEG, w.fc_max[i], w.fc_min[i]);
-    lv_label_set_text(fc_temp[i], b);
+    lv_label_set_text(fc_day[i + 1], w.fc_day[i]);
+    show_day(i + 1, w.fc_code[i], w.fc_max[i], w.fc_min[i], w.fc_rain[i], w.fc_wind[i], w.fc_wdir[i]);
   }
 
   if (w.fetched > 1700000000) {
@@ -116,11 +187,10 @@ void format_local_time(char *tb, char *db) {
 }
 
 void clock_timer_cb(lv_timer_t *t) {
-  char tb[16], db[64];
-  if (!tab_visible(tab_weather)) return;  // the screen saver has its own clock
-  format_local_time(tb, db);
-  set_label(lbl_clock, tb);
-  set_label(lbl_date, db);
+  /* the Weather tab has no clock of its own any more: this only turns the symbol
+     for now from sun to moon (and back) at sunset and sunrise */
+  if (!tab_visible(tab_weather) || !shown.valid) return;
+  set_icon(now_icon, shown.code, wx_daytime(shown));
 }
 
 /* Moves WiFi/weather results from the network task into the UI */
@@ -172,14 +242,4 @@ const char *wx_symbol(int code, bool day, uint32_t *color) {
   if (code >= 51 && code <= 67) { *color = 0x38A9F5; return "\uF73D"; }                        // drizzle, rain
   *color = 0xB0B8C0;
   return "\uF0C2";
-}
-
-bool wx_daytime(const Weather &w) {
-  time_t t = time(nullptr);
-  if (t < 1700000000) return true;  // no clock yet
-  LOCK();
-  int32_t off = g.utc_offset;
-  UNLOCK();
-  int m = (int)(((t + off) % 86400) / 60);
-  return m >= w.sunrise_min && m < w.sunset_min;
 }

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* Home tab: the start page, in the style of the Victron GX Boat Page.
    Straight gradient gauges along the left and right edges (battery and solar),
    the clock as the central figure, values beside each gauge, and a
@@ -23,6 +23,7 @@ static lv_obj_t *strip, *rv_col[MAX_RUUVI], *rv_temp[MAX_RUUVI], *rv_name[MAX_RU
 static lv_obj_t *spark_batt, *spark_solar;
 static lv_obj_t *banner, *banner_lbl;
 static lv_obj_t *wifi_icon, *wifi_bar[4];
+static lv_obj_t *src_lbl, *wifi_box;  // what powers the board, just left of the WiFi indicator
 static lv_obj_t *wx_icon, *wx_temp;  // weather, top left
 
 static float solar_scale = 400;  // gauge top of scale, grows with the highest reading seen
@@ -30,7 +31,7 @@ static float solar_scale = 400;  // gauge top of scale, grows with the highest r
 /* WiFi indicator, top right: the WiFi symbol and four signal bars.
    Grey with no bars lit when not connected. */
 static void make_wifi_indicator(lv_obj_t *parent) {
-  lv_obj_t *box = lv_obj_create(parent);
+  lv_obj_t *box = wifi_box = lv_obj_create(parent);
   lv_obj_remove_style_all(box);
   lv_obj_set_size(box, 52, 20);
   lv_obj_align(box, LV_ALIGN_TOP_RIGHT, -40, 46);
@@ -53,6 +54,20 @@ static void make_wifi_indicator(lv_obj_t *parent) {
     lv_obj_set_style_bg_color(b, lv_color_hex(0x3A3A3A), 0);
     wifi_bar[i] = b;
   }
+}
+
+/* What powers the board: a flash and "12V" in grey on external power, a battery
+   and its charge in orange on the LiPo (red below 20 %) */
+static void update_power_source() {
+  char b[24];
+  bool low;
+  bool lipo = power_source_text(b, sizeof(b), &low);
+  if (strcmp(lv_label_get_text(src_lbl), b)) {
+    (lv_label_set_text)(src_lbl, b);  // a symbol and a number: not translated
+    lv_obj_update_layout(src_lbl);
+    lv_obj_align_to(src_lbl, wifi_box, LV_ALIGN_OUT_LEFT_MID, -8, 0);  // right next to the WiFi symbol
+  }
+  lv_obj_set_style_text_color(src_lbl, lv_color_hex(!lipo ? 0x9E9E9E : low ? 0xE74C3C : 0xF39C12), 0);
 }
 
 static void update_wifi_indicator() {
@@ -125,6 +140,11 @@ void build_home_tab() {
   lv_obj_center(banner_lbl);
 
   make_wifi_indicator(tab_home);
+
+  /* what powers the board, left of the WiFi indicator */
+  src_lbl = lv_label_create(tab_home);
+  lv_obj_set_style_text_color(src_lbl, lv_color_hex(0x9E9E9E), 0);
+  (lv_label_set_text)(src_lbl, "");
 
   /* weather, top left: opposite the WiFi indicator, beside the charging line */
   lv_obj_t *wx = lv_obj_create(tab_home);
@@ -211,6 +231,7 @@ void home_timer_cb(lv_timer_t *t) {
   set_label(home_clock, tb);
   set_label(home_date, db);
   update_wifi_indicator();
+  update_power_source();
 
   /* ---- banner ---- */
   char msg[48];

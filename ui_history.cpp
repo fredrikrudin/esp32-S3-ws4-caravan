@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.1.0
+// esp32-S3-ws4-caravan v1.2.0
 /* History screen, opened from the Power tab.
    Bars of solar and consumption per hour (last 24 h) or per day (last 7 days),
    with totals beside them, in the style of Victron VRM. */
