@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Victron BLE Instant Readout.
    Needs "Instant readout via Bluetooth" enabled in VictronConnect,
    and the device's encryption key (Product info -> Encryption data). */

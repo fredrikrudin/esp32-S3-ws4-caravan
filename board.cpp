@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Board hardware: IO expander, touch, RGB display, LVGL driver setup, backlight */
 #include "app.h"
 #include <type_traits>
@@ -304,6 +304,19 @@ void set_backlight(uint8_t pct) {
    The CH32 chip measures the battery through a divider (REG_ADC).
    There is no charge-status line, so "charging" is inferred from the voltage:
    a single LiPo cell sits at 4.15 V or above only while on charge or just off it. */
+/* LiPo charge from its voltage: a rough curve, 3.30 V empty, 3.70 nominal, 4.15 full */
+int board_lipo_percent(float v) {
+  static const float curve[][2] = { { 3.30f, 0 }, { 3.50f, 10 }, { 3.65f, 30 }, { 3.75f, 50 }, { 3.87f, 70 }, { 4.00f, 85 }, { 4.15f, 100 } };
+  if (v <= curve[0][0]) return 0;
+  for (unsigned i = 1; i < sizeof(curve) / sizeof(curve[0]); i++) {
+    if (v <= curve[i][0]) {
+      float span = curve[i][0] - curve[i - 1][0];
+      return (int)(curve[i - 1][1] + (v - curve[i - 1][0]) / span * (curve[i][1] - curve[i - 1][1]) + 0.5f);
+    }
+  }
+  return 100;
+}
+
 bool board_battery(float *volts, int *percent, bool *charging) {
   float v = 0;
   uint16_t raw = 0;  // always pass this: the library writes to it without checking for null
@@ -317,22 +330,6 @@ bool board_battery(float *volts, int *percent, bool *charging) {
     int st = board_charger_stat();
     *charging = st == 1 || (st < 0 && v >= 4.15f);
   }
-  if (percent) {
-    /* rough LiPo curve: 3.30 V empty, 3.70 nominal, 4.15 full */
-    static const float curve[][2] = { { 3.30f, 0 }, { 3.50f, 10 }, { 3.65f, 30 }, { 3.75f, 50 }, { 3.87f, 70 }, { 4.00f, 85 }, { 4.15f, 100 } };
-    float p = 100;
-    if (v <= curve[0][0]) {
-      p = 0;
-    } else {
-      for (unsigned i = 1; i < sizeof(curve) / sizeof(curve[0]); i++) {
-        if (v <= curve[i][0]) {
-          float span = curve[i][0] - curve[i - 1][0];
-          p = curve[i - 1][1] + (v - curve[i - 1][0]) / span * (curve[i][1] - curve[i - 1][1]);
-          break;
-        }
-      }
-    }
-    *percent = (int)(p + 0.5f);
-  }
+  if (percent) *percent = board_lipo_percent(v);
   return true;
 }

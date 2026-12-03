@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.2.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.1 -->
 # Board notes: Waveshare ESP32-S3-Touch-LCD-4 (V4)
 
 Things that cost time to find out, so the next project doesn't have to.
@@ -63,6 +63,14 @@ On battery, power reaches the board only while the power button is held or SYS_E
 Clearing SYS_EN (or making EXIO5 an input) switches a battery-powered board off at once, so
 **never write the output or direction register without SYS_EN**. Direction bit 1 = output
 (Waveshare's driver); the CH32 starts with every pin an output.
+
+**Telling USB power from the battery** (measured on the board, Dec 2026): there is no VBUS
+sense. A computer on the USB port is certain (`(bool)USBSerial` follows the SOF frames and drops
+at once when unplugged); a plain charger gives no signal at all. With a full cell on USB the
+charger's STAT reads idle, the same as on the battery, and the CH32's battery reading jumps by up
+to +-80 mV between samples (4.06-4.22 V on a full cell). What works: the median of a minute's
+readings, and the charger topping the cell up again at about 4.1 V (STAT then reads charging),
+so a median below about 4.12 V with STAT idle means nothing is charging the cell.
 
 **GT911 with an empty configuration** (ESPHome issue 23642): released too soon after reset, the
 chip comes up at 0x14 with config version 0 and 0x0 resolution and never reports a touch. Hold

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Screen saver: dim clock + battery state of charge, lower backlight,
    after SAVER_TIMEOUT_MS without touch.
    It is a separate LVGL screen, so the main UI isn't redrawn while it shows. */

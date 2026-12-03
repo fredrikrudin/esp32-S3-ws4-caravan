@@ -1,7 +1,7 @@
-<!-- esp32-S3-ws4-caravan v1.2.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.1 -->
 # esp32-S3-ws4-caravan
 
-**Version 1.2.0** - a new Weather tab with symbols, and a power symbol on the start page. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.2.1** - a new Weather tab with symbols, and a power symbol on the start page. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 [![CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](LICENSE.md) Free for non-commercial use - see [License](#license). Written with the help of Claude (Anthropic's AI).
 
@@ -145,11 +145,14 @@ pressed again. A single press wakes the screen. (From Waveshare's V4.0 schematic
 reaches the board only while this button is held or the CH32 chip holds `SYS_EN` high, which the
 firmware does from the moment it starts.)
 
-**How the board knows** it has lost external power: the USB connection goes away, or the cell
-voltage falls (more than 0.12 V within a minute, or below 4.05 V), but never while the charger
-says it is charging. It goes back to normal when USB returns, the charger starts charging or the
-voltage rises again. The `BATT:` lines in the log show the voltage, `USB=`, `charger=` and
-`key=` (the power button): the place to look if it ever switches at the wrong moment.
+**How the board knows** it has lost external power: a computer on the USB port disappears
+(at once), or, with a plain charger or after starting on the battery with the power button, the
+middle value of the last minute's voltage readings is below 4.12 V while the charger is idle
+(on USB power the charger tops the cell up again at about 4.1 V and says it is charging), or it
+falls by more than 0.06 V within three minutes. Never while the charger says it is charging.
+It goes back to normal when a computer appears, the charger starts charging or the voltage
+rises clearly. The `BATT:` lines in the log (Settings → Device → Debug → Log memory, CPU and
+battery) show the voltage, `USB=`, `charger=`, `key=` (the power button) and `mode=`.
 
 **Shut down** (Settings → Device → System) puts the board to sleep with the backlight off; the
 reset button starts it again. On battery, a double press on the power button is better: it cuts
@@ -162,10 +165,10 @@ board has power. The firmware can't switch it off.
 
 The version is `FW_VERSION` in `app.h`. It is shown under Settings → Device → About, on the
 web page and in the first log line, and every file carries it on its first line as a comment
-(`// esp32-S3-ws4-caravan v1.2.0`). To change it everywhere at once:
+(`// esp32-S3-ws4-caravan v1.2.1`). To change it everywhere at once:
 
 ```
-python3 tools/set_version.py 1.2.1
+python3 tools/set_version.py 1.2.2
 ```
 
 Versions are numbered **1.MINOR.PATCH**: fixes raise the last number (1.0.1, 1.0.2 ...),

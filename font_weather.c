@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Weather symbols in 24, 40 and 64 px, 4 bpp, rendered from
  * Font Awesome Free 6.7.2 (fa-solid-900.ttf). Font Awesome Free: icons CC BY 4.0,
  * font SIL OFL 1.1, https://fontawesome.com/license/free

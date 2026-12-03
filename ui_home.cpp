@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Home tab: the start page, in the style of the Victron GX Boat Page.
    Straight gradient gauges along the left and right edges (battery and solar),
    the clock as the central figure, values beside each gauge, and a

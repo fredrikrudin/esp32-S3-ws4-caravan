@@ -1,4 +1,4 @@
-# esp32-S3-ws4-caravan v1.2.0
+# esp32-S3-ws4-caravan v1.2.1
 """Generates font_weather.c: a dozen weather symbols, rendered from Font Awesome
 Free 6 (fa-solid-900.ttf, SIL OFL 1.1; icons CC BY 4.0), 4 bpp, in three sizes:
 font_weather_24 (start page, plus wind and raindrop for the Weather tab),

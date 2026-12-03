@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Settings tab: WiFi, web page password, weather location, RuuviTags, display, sensor scan interval.
    The Victron, relay board and I2C sections live in their own files. */
 #include "app.h"
@@ -512,6 +512,8 @@ static void battpct_cb(lv_event_t *e) {
 
 static void perflog_cb(lv_event_t *e) {
   feat_perflog = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+  logf("Log memory, CPU and battery: %s", feat_perflog ? "on" : "off");
+  cmd_save_feat = true;  // kept over a restart, so a test can include one
 }
 
 /* ---------- debug ---------- */

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Power saving and a periodic performance log.
  *
  * Power saving while the screen saver shows: the backlight is dimmed (ui_saver.cpp),
@@ -14,6 +14,7 @@
  * block, PSRAM, the LVGL pool and how much stack each task has left. It is the
  * measurement that told us the LVGL pool belonged in PSRAM. */
 #include "app.h"
+#include <algorithm>
 #include <WiFi.h>
 #include <NimBLEDevice.h>
 #include <Wire.h>
@@ -247,21 +248,27 @@ void power_key_service() {
   was_down = down;
 }
 
-/* Called from loop(); samples the cell every 10 s.
- * There is no "external power" signal on this board, so it is worked out:
+/* Called from loop(); samples the cell every 5 s.
+ * There is no "external power" signal on this board, so it is worked out. The
+ * reading jumps by up to +-80 mV from one sample to the next, so the decisions use
+ * the median of the last minute (12 samples), which ignores the odd wild reading.
  *  - unplugged from a computer: the USB host disappears - at once;
- *  - unplugged from a charger: the cell voltage falls clearly (the charger held it
- *    up, and now the board's own load pulls it down) - within about 20 s;
- *  - otherwise, the old rule: no USB host and the smoothed voltage well below the
- *    charge rail, twice in a row.
- * Back to external power: a USB host appears, or the voltage climbs clearly above
- * the lowest it reached on the battery (a charger pushes it up; on the battery it
- * only falls). The reading jitters by about +-50 mV, so it is smoothed first. */
+ *  - the median falls by more than 0.06 V within three minutes (a charger held the
+ *    cell up, now the board's own load pulls it down);
+ *  - the median is below BATT_ON_V (4.12 V) while the charger is idle. On USB power
+ *    the charger starts charging again when the cell drops to about 4.1 V, and STAT
+ *    then says so; a cell below 4.12 V that nothing charges is running the board.
+ *    This also covers a board started on the battery alone (the power button),
+ *    which has never seen external power go.
+ * Never while STAT says charging: that needs USB power.
+ * Back to external power: a USB host appears, STAT turns to charging (trusted only
+ * if it read "idle" when battery mode began), or the median climbs clearly above
+ * the lowest it reached on the battery (a charger pushes it up). */
 void power_battery_service() {
   if (!feat_battmode) return;
   static uint32_t next = 0;
   if (next && (int32_t)(millis() - next) < 0) return;
-  next = millis() + 10000;
+  next = millis() + 5000;
 
   float v;
   int pct;
@@ -274,22 +281,31 @@ void power_battery_service() {
     log_fault("Power: ignoring a battery reading of %.2f V", v);
     return;
   }
+
+  /* median of the last minute */
+  static float last[12];
+  static int n = 0, li = 0;
+  last[li] = v;
+  li = (li + 1) % 12;
+  if (n < 12) n++;
+  float sorted[12];
+  memcpy(sorted, last, sizeof(float) * n);
+  std::sort(sorted, sorted + n);
+  float med = n % 2 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  pct = board_lipo_percent(med);
   last_pct = pct;  // for power_source_text()
 
-  static float avg = 0;
-  avg = avg ? avg * 0.6f + v * 0.4f : v;
+  /* the highest median over the last three minutes (36 samples) */
+  static float meds[36];
+  static int mi = 0;
+  meds[mi] = med;
+  mi = (mi + 1) % 36;
+  float peak = 0;
+  for (float m : meds) peak = m > peak ? m : peak;
+
   bool usb = (bool)USBSerial;  // a USB host is attached: external power, certainly
   static bool had_host = false;
-
-  /* the highest smoothed voltage over the last minute (6 samples) */
-  static float recent[6] = {};
-  static int ri = 0;
-  recent[ri] = avg;
-  ri = (ri + 1) % 6;
-  float peak = 0;
-  for (float r : recent) peak = r > peak ? r : peak;
-
-  if (millis() < 30000) {  // let the readings settle after a start
+  if (millis() < 30000 || n < 6) {  // let the readings settle after a start
     had_host |= usb;
     return;
   }
@@ -302,26 +318,23 @@ void power_battery_service() {
 
   if (!on_battery) {
     const char *why = nullptr;
-    static int low = 0;
     if (had_host && !usb) why = "USB host gone";
-    else if (stat == 1) why = nullptr;  // the charger is working: USB power is there
-    else if (!usb && peak - avg > 0.12f) why = "voltage fell";
-    else if (!usb && avg < 4.05f && !charging && ++low >= 2) why = "voltage low";
-    if (usb || charging || avg >= 4.05f) low = 0;
+    else if (usb || stat == 1) why = nullptr;  // a computer, or the charger working: USB power is there
+    else if (peak - med > 0.06f) why = "voltage fell";
+    else if (n >= 12 && med < BATT_ON_V && stat == 0) why = "below 4.12 V and not charging";
     had_host = usb;
     if (why) {
-      low = 0;
-      logf("Power: on the battery (%s, %.2f V, charger %s)", why, avg, stat == 1 ? "charging" : stat == 0 ? "idle" : "unknown");
-      batt_min = avg;
+      logf("Power: on the battery (%s, median %.2f V, charger %s)", why, med, stat == 1 ? "charging" : stat == 0 ? "idle" : "unknown");
+      batt_min = med;
       stat_at_entry = stat;
       stat_on = 0;
-      enter_battery_mode((int)(avg > 4.0f ? 100 : pct));
+      enter_battery_mode(pct);
     }
   } else {
-    if (avg < batt_min) batt_min = avg;
+    if (med < batt_min) batt_min = med;
     stat_on = (stat_at_entry == 0 && stat == 1) ? stat_on + 1 : 0;
-    if (usb || stat_on >= 2 || avg - batt_min > 0.12f) {  // power is back
-      logf("Power: external power again (%s, %.2f V)", usb ? "USB host" : stat_on >= 2 ? "charger charging" : "voltage rose", avg);
+    if (usb || stat_on >= 2 || med - batt_min > 0.10f) {  // power is back
+      logf("Power: external power again (%s, median %.2f V)", usb ? "USB host" : stat_on >= 2 ? "charger charging" : "voltage rose", med);
       leave_battery_mode();
       return;
     }
@@ -333,7 +346,7 @@ void power_battery_service() {
     }
     if (batt_banner_lbl) {
       char b[64];
-      snprintf(b, sizeof(b), TR(LV_SYMBOL_BATTERY_2 "  Running on battery  -  %d%%  (%.2f V)"), pct, avg);
+      snprintf(b, sizeof(b), TR(LV_SYMBOL_BATTERY_2 "  Running on battery  -  %d%%  (%.2f V)"), pct, med);
       lv_label_set_text(batt_banner_lbl, b);
     }
   }

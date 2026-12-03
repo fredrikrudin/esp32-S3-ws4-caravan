@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Weather tab: the weather now with a large symbol and its description, then four
    day cards (today and three days ahead) with a symbol, high and low, rain and wind.
    Also moves WiFi/weather results from the network task into the UI. */

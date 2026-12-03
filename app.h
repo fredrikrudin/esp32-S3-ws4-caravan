@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 #pragma once
 /*
  * esp32-S3-ws4-caravan - shared declarations
@@ -93,7 +93,7 @@ LV_FONT_DECLARE(font_clock_96)
 /* Firmware version. Bump the minor number when something user-visible changes,
    the major when the settings format does. Shown in Settings -> About, on the
    web page and in the first log line. */
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 
 #define MDNS_NAME "caravan"         // web page at http://caravan.local/
 #define DEFAULT_WEB_NAME "Caravan"  // title of the web page until renamed in Settings
@@ -459,6 +459,7 @@ void board_init();  // IO expander, touch, display, LVGL
 void set_backlight(uint8_t pct);
 /* Onboard LiPo, measured by the CH32 chip. false = no battery connected. */
 bool board_battery(float *volts, int *percent, bool *charging);
+int board_lipo_percent(float v);  // charge from the cell voltage
 int board_charger_stat();    // charger status pin: 1 charging, 0 not, -1 no reading
 void board_release_power();  // release SYS_EN: on battery the board switches off
 void power_key_service();    // loop(): the power button (GPIO16)
@@ -497,6 +498,7 @@ const char *vic_status(const VicData &d, uint8_t type, uint32_t now);
 /* ble.cpp */
 void ble_start();
 void ble_scan_service();          // call from loop()
+#define BATT_ON_V 4.12f  // median below this, the charger idle and no USB host: running on the LiPo
 #define EXT_POWER_TEXT "12V"  // shown on the start page and screen saver while on external power
 #define WIFI_COUNTRY "SE"  // WiFi channels 1-13 (any EU code gives the same channels)
 #define BATT_SCAN_S SCAN_MAX_S  // on the LiPo: one Bluetooth scan every 6 minutes, the longest

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* A small HTTP server that never makes loop() wait: see web_http.h */
 #include "web_http.h"
 #include <lwip/sockets.h>

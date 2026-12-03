@@ -1,5 +1,5 @@
 #!/bin/sh
-# esp32-S3-ws4-caravan v1.2.0
+# esp32-S3-ws4-caravan v1.2.1
 # Runs the web page on a PC with example data: the real web.cpp, web_http.cpp and web_page.h.
 # Usage: sh tools/webpreview/build.sh [alarm] [sv]   then open http://localhost:8080/ (Linux or macOS, g++)
 # Uses the LVGL build from tools/screenshots (made on its first run).

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Network task (core 0, never touches LVGL): WiFi, NTP, Open-Meteo weather.
    It also does all flash writes the UI asks for, so they happen in one place. */
 #include "app.h"
@@ -372,6 +372,7 @@ static void save_pending() {
     prefs.putUChar("battmode", feat_battmode ? 1 : 0);
     prefs.putUChar("battpct", batt_shutdown_pct);
     prefs.putBool("serial", feat_serial);
+    prefs.putBool("perflog", feat_perflog);
   }
   if (cmd_save_shelly) {
     cmd_save_shelly = false;
@@ -557,6 +558,9 @@ static void net_task(void *arg) {
         ntp_started = true;
       }
       cmd_weather = true;
+    } else if (!up && was_up && power_on_battery()) {
+      logf("WiFi: off while running on the battery");  // switched off on purpose: no reconnecting
+      set_wifi_status(TR("Off while running on the battery"));
     } else if (!up && was_up) {
       logf("WiFi: connection lost (reason %u), reconnecting", last_disc_reason);
       set_wifi_status(TR("Connection lost - reconnecting..."));

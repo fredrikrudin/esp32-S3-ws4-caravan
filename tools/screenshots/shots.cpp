@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Screenshot harness: the real UI code with example data, rendered by LVGL on a PC */
 #include "app.h"
 #include <sys/time.h>
