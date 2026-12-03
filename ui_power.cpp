@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Power tab: classic Victron overview style, built around the battery.
    The battery (SmartShunt) sits large in the middle. DC sources (solar, DC-DC)
    are on its left, the AC side (shore charger, inverter) on its right, and

@@ -1,5 +1,5 @@
 #!/bin/sh
-# esp32-S3-ws4-caravan v1.2.0
+# esp32-S3-ws4-caravan v1.2.1
 # Renders the README screenshots with the firmware's own UI code, on a PC (Linux or macOS, g++).
 # Usage: sh tools/screenshots/build.sh    (from the sketch folder; output in tools/screenshots/out_*)
 set -e

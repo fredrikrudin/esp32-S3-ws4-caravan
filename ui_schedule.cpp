@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Settings -> Control -> Schedules.
    One output at a time: pick it from the dropdown, set the times and the days.
    Relays come first in the list, then Shelly devices. */

@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Web server (port 80).
  *   /        The page: a fixed HTML file (web_page.h) that loads /json every 30 s and
  *            draws itself in the browser, adapting to phone, tablet or PC.

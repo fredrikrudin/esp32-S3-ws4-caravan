@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.2.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.1 -->
 # Changelog
 
 The version is set by `FW_VERSION` in `app.h` and shown in Settings → Device → About,
@@ -8,6 +8,23 @@ gets an entry, newest first.
 
 Versions are numbered **1.MINOR.PATCH**: fixes raise the last number (1.0.1, 1.0.2 ...),
 new features raise the middle one and reset the last (1.1.0, 1.2.0 ...).
+
+## 1.2.1 — 2026-12-03
+
+- **"Log memory, CPU and battery" is kept over a restart** (Settings → Device → Debug). It was
+  switched off again at every start, so the `BATT:` lines for testing battery mode could not
+  include a restart. Switching it on or off is now logged.
+- **Battery mode on a charger or after starting on the battery**: the board now also sees it is
+  running on the LiPo when there is no computer on the USB port. A 12V USB charger gives no
+  signal, and a board started with the power button had never seen external power go, so it
+  kept showing "12V". The battery is now judged by the median of the last minute's readings
+  (they jump by up to 80 mV), checked every 5 s instead of 10: below 4.12 V with the charger
+  idle means nothing is charging it, so it runs the board (on USB the charger tops it up again
+  at about 4.1 V, and its status line then says charging); a fall of more than 0.06 V within
+  three minutes counts too. A computer leaving the USB port still switches at once.
+- The battery percentage and the banner use the same median, so they no longer jump about.
+- Going onto the battery no longer logs "WiFi: connection lost, reconnecting": WiFi is switched
+  off on purpose then, and the log and the WiFi card now say so.
 
 ## 1.2.0 — 2026-12-03
 

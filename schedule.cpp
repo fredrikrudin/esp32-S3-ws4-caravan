@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Timed switching for relays and Shelly devices.
  *
  * One schedule per output: an on time, an off time and the days it applies.

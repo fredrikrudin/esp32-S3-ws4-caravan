@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# esp32-S3-ws4-caravan v1.2.0
+# esp32-S3-ws4-caravan v1.2.1
 """Translations for esp32-S3-ws4-caravan, as gettext .po files (edit them with Poedit).
 
   python3 tools/i18n.py pot     scan the sources, write lang/caravan.pot (the template)

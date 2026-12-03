@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Relays tab (PCF8574) + Settings sections for the relay board and I2C scan.
    Each relay is an Off | On segmented control, like the Victron switch pane:
    you press the side you want, so a stray touch can't toggle anything. */

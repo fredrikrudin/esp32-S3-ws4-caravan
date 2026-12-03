@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 #pragma once
 /* A small HTTP/1.0 server that never makes loop() wait.
  *

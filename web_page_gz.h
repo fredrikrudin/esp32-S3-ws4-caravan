@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 // Made by tools/web_gz.py from web_page.h - don't edit, run the tool again.
 #pragma once
 #define WEB_PAGE_GZ_SRC_LEN 23809  // length of the page it was made from (checked in web.cpp)

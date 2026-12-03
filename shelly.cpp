@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Shelly devices over Bluetooth (BLE RPC) - framework, off by default.
  *
  * Shelly Gen2/Gen3 devices expose a JSON-RPC channel over GATT:

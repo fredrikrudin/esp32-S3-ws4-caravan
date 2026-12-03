@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /**
  * lv_conf.h for LVGL 8.3/8.4 - shared by every Arduino sketch on this machine.
  *

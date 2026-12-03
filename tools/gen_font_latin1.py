@@ -1,4 +1,4 @@
-# esp32-S3-ws4-caravan v1.2.0
+# esp32-S3-ws4-caravan v1.2.1
 """Generates font_latin1.c: the Latin-1 letters (and the euro sign, OE ligature)
 missing from LVGL's built-in Montserrat fonts, rendered from Montserrat-Medium.ttf
 (the TTF LVGL's built-ins come from), one font per built-in size. Each falls back

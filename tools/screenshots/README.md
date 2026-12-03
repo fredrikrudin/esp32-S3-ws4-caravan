@@ -1,4 +1,4 @@
-<!-- esp32-S3-ws4-caravan v1.2.0 -->
+<!-- esp32-S3-ws4-caravan v1.2.1 -->
 # Screenshots
 
 The images in the main README are rendered by the firmware's own UI code: the `ui_*.cpp`

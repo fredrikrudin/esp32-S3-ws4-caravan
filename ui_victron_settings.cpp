@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* Settings: Victron devices (add, name, encryption key, delete) */
 #include "app.h"
 

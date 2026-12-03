@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# esp32-S3-ws4-caravan v1.2.0
+# esp32-S3-ws4-caravan v1.2.1
 """Compresses the web page for the board: web_page.h -> web_page_gz.h
 
   python3 tools/web_gz.py

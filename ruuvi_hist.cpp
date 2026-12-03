@@ -1,4 +1,4 @@
-// esp32-S3-ws4-caravan v1.2.0
+// esp32-S3-ws4-caravan v1.2.1
 /* RuuviTag history for the Ruuvi tab: the lowest and highest temperature of
  * each of the last RUUVI_DAYS days, per added tag. About 100 bytes in all, kept
  * in flash (saved by the network task at most every 30 minutes and when a new
